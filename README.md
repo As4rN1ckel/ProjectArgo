@@ -21,7 +21,12 @@ npm start
 
 # build a Windows .exe (portable + installer, in dist/)
 npm run dist
+
+# OR: build only the unpacked app folder (fast, no installer)
+npm run dir
 ```
+
+`npm run dir` outputs a ready-to-run app in `dist/win-unpacked/` — just run `ARGO.exe` from there, or copy the folder anywhere (e.g. a USB stick). Great for quick testing and portable use.
 
 Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the browser version. Use **Export/Import** to move data between the two.
 

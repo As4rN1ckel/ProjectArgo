@@ -63,7 +63,8 @@
   .list.drag-over{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold)}
   .list.list-dragging{opacity:.45}
   .list-head{padding:12px 14px 8px; display:flex; align-items:center; gap:8px}
-  .list-title{font-weight:600; font-size:14px; cursor:pointer; flex:1; border:none;background:none;color:var(--text);font-size:14px;font-weight:600;outline:none}
+  .list-title{font-weight:600; font-size:14px; flex:1; border:none;background:none;color:var(--text);outline:none;cursor:pointer;padding:2px 4px;border-radius:5px}
+  .list-title:hover{background:var(--bg3)}
   .list-count{font-size:11px; color:var(--muted); background:var(--bg3); padding:2px 8px; border-radius:10px}
   .list-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;opacity:.5}
   .list-x:hover{color:#e05c5c;opacity:1}
@@ -261,7 +262,7 @@ function boardView(){
     const pct = tot? Math.round(done/tot*100):0;
     return `<div class="list" draggable="true" data-list="${L.id}">
       <div class="list-head">
-        <input class="list-title" value="${esc(L.name)}" onchange="renameList('${L.id}',this.value)">
+        <span class="list-title" title="Click to rename" onclick="editListTitle('${L.id}',this)">${esc(L.name)}</span>
         <span class="list-count">${L.cards.length}</span>
         <button class="list-x" onclick="delList('${L.id}')" title="Delete list">✕</button>
       </div>
@@ -312,45 +313,82 @@ function setView(v){
 /* ---------- Drag & drop ---------- */
 let dragCard=null, dragList=null;
 function bindDrag(){
+  // --- cards: draggable ---
   document.querySelectorAll('.card').forEach(el=>{
-    el.addEventListener('dragstart',e=>{ e.stopPropagation(); dragCard=el; dragList=null; el.classList.add('dragging'); });
+    el.addEventListener('dragstart',e=>{
+      e.stopPropagation();
+      dragCard=el; dragList=null;
+      el.classList.add('dragging');
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain','card'); // required by Firefox
+    });
     el.addEventListener('dragend',()=>{ el.classList.remove('dragging'); dragCard=null; });
   });
-  // --- drag lists/stages to reorder them ---
+
+  // --- lists: draggable for reordering ---
   document.querySelectorAll('.list').forEach(el=>{
     el.addEventListener('dragstart',e=>{
       if(dragCard) return;
-      dragList=el; el.classList.add('list-dragging');
+      dragList=el;
+      el.classList.add('list-dragging');
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain','list');
     });
-    el.addEventListener('dragend',()=>{ el.classList.remove('list-dragging'); dragList=null; });
-    el.addEventListener('dragover',e=>{ if(dragList) e.preventDefault(); });
+    el.addEventListener('dragend',()=>{
+      el.classList.remove('list-dragging');
+      dragList=null;
+      document.querySelectorAll('.list').forEach(l=>l.classList.remove('drag-over'));
+    });
+    el.addEventListener('dragover',e=>{
+      // list reorder: highlight target (not itself)
+      if(dragList && dragList!==el){ e.preventDefault(); el.classList.add('drag-over'); }
+    });
+    el.addEventListener('dragleave',e=>{
+      if(!el.contains(e.relatedTarget)) el.classList.remove('drag-over');
+    });
     el.addEventListener('drop',e=>{
-      if(!dragList) return;
+      if(!dragList || dragList===el) return;
       e.preventDefault(); e.stopPropagation();
-      const fromId=dragList.dataset.list, toId=el.dataset.list;
-      if(fromId===toId) return;
+      el.classList.remove('drag-over');
       const lists=board().lists;
+      const fromId=dragList.dataset.list, toId=el.dataset.list;
+      const rect=el.getBoundingClientRect();
+      const before = e.clientX < rect.left + rect.width/2; // drop on left half = before, right half = after
       const fi=lists.findIndex(l=>l.id===fromId);
       const [moved]=lists.splice(fi,1);
-      const ti=lists.findIndex(l=>l.id===toId);
+      let ti=lists.findIndex(l=>l.id===toId);
+      if(!before) ti++;
       lists.splice(ti,0,moved);
       save(); render();
     });
   });
-  document.querySelectorAll('[data-drop]').forEach(z=>{
-    z.addEventListener('dragover',e=>{ e.preventDefault(); z.closest('.list').classList.add('drag-over'); });
-    z.addEventListener('dragleave',()=>z.closest('.list').classList.remove('drag-over'));
-    z.addEventListener('drop',e=>{
-      e.preventDefault();
+
+  // --- cards: drop anywhere on a list (works on empty lists too) ---
+  document.querySelectorAll('.list').forEach(el=>{
+    el.addEventListener('dragover',e=>{
+      if(dragCard){ e.preventDefault(); el.classList.add('drag-over'); }
+    });
+    el.addEventListener('drop',e=>{
       if(!dragCard) return;
-      const from=S.active? board().lists.find(l=>l.id===dragCard.dataset.list):null;
-      const to=board().lists.find(l=>l.id===z.dataset.drop);
-      if(from&&to&&from!==to){
-        const ci=from.cards.findIndex(c=>c.id===dragCard.dataset.card);
-        const [card]=from.cards.splice(ci,1);
-        to.cards.push(card);
-        save(); render();
+      e.preventDefault(); e.stopPropagation();
+      el.classList.remove('drag-over');
+      const from=board().lists.find(l=>l.id===dragCard.dataset.list);
+      const to=board().lists.find(l=>l.id===el.dataset.list);
+      if(!from||!to||from===to) return;
+      const ci=from.cards.findIndex(c=>c.id===dragCard.dataset.card);
+      // insertion index by Y position: before the card whose midpoint is below cursor
+      let idx=to.cards.length;
+      const els=[...el.querySelectorAll('.card:not(.dragging)')];
+      for(const cEl of els){
+        const r=cEl.getBoundingClientRect();
+        if(e.clientY < r.top + r.height/2){
+          idx=to.cards.findIndex(c=>c.id===cEl.dataset.card);
+          break;
+        }
       }
+      const [card]=from.cards.splice(ci,1);
+      to.cards.splice(idx,0,card);
+      save(); render();
     });
   });
 }
@@ -371,6 +409,16 @@ function delList(id){
   const b=board(); b.lists=b.lists.filter(l=>l.id!==id); save(); render();
 }
 function renameList(id,v){ const l=board().lists.find(x=>x.id===id); l.name=v; save(); }
+function editListTitle(id, span){
+  const l=board().lists.find(x=>x.id===id);
+  const inp=document.createElement('input');
+  inp.className='list-title'; inp.value=l.name;
+  inp.style.cursor='text'; inp.style.background='var(--bg3)';
+  span.replaceWith(inp); inp.focus(); inp.select();
+  const commit=()=>{ const v=inp.value.trim()||l.name; renameList(id,v); render(); };
+  inp.addEventListener('blur',commit);
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){ inp.value=l.name; inp.blur(); } });
+}
 function newCard(listId){
   const c={id:uid(), title:'New card', desc:'', labels:[], checklist:[]};
   board().lists.find(l=>l.id===listId).cards.push(c);
