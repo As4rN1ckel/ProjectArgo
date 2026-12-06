@@ -18,9 +18,11 @@
     "productName": "ARGO",
     "files": [
       "main.js",
-      "argo.html"
+      "argo.html",
+      "argoicon.ico"
     ],
     "win": {
+      "icon": "argoicon.ico",
       "target": [
         "portable",
         "nsis"

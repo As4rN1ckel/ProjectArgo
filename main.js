@@ -7,6 +7,7 @@ function createWindow() {
     height: 900,
     backgroundColor: '#0e0f11',   // dark, no white flash on startup
     title: 'ARGO',
+    icon: path.join(__dirname, 'argoicon.ico'), // taskbar/window icon
     autoHideMenuBar: true,        // Alt shows the menu if ever needed
     webPreferences: {
       // sandbox defaults are fine; we only need localStorage, which
