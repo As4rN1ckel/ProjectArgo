@@ -182,7 +182,7 @@
 <main id="main"></main>
 
 <!-- Card modal -->
-<div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
+<div class="overlay" id="overlay" onclick="if(event.target===this){ if(askResolve)finishAsk(null); else closeModal(); }">
   <div class="modal" id="modal"></div>
 </div>
 
@@ -236,10 +236,11 @@ function renderBoards(){
   ).join('');
 }
 
-function delBoard(id){
+async function delBoard(id){
   if(S.boards.length===1){ toast('Keep at least one board'); return; }
   const b=S.boards.find(x=>x.id===id);
-  if(!confirm(`Delete board "${b.name}" and all its lists & cards?`)) return;
+  const ok=await askConfirm('Delete Board', `Delete <b style="color:var(--text)">${esc(b.name)}</b> and all its lists &amp; cards? This cannot be undone.`);
+  if(!ok) return;
   S.boards=S.boards.filter(x=>x.id!==id);
   if(S.active===id) S.active=S.boards[0].id;
   save(); render(); toast('Board deleted');
@@ -395,18 +396,66 @@ function bindDrag(){
 }
 
 /* ---------- Actions ---------- */
-function addBoard(){
-  const n=prompt('Board name:');
+/* In-app text prompt (Electron has no window.prompt) */
+let askResolve=null;
+function askText(title, placeholder){
+  return new Promise(res=>{
+    askResolve=res;
+    document.getElementById('modal').innerHTML=`
+      <h2>${esc(title)}</h2>
+      <input type="text" id="askInput" placeholder="${esc(placeholder)}">
+      <div class="modal-actions">
+        <div class="spacer"></div>
+        <button class="btn" onclick="finishAsk(null)">Cancel</button>
+        <button class="btn gold" onclick="finishAsk(document.getElementById('askInput').value.trim()||null)">OK</button>
+      </div>`;
+    document.getElementById('overlay').classList.add('open');
+    const inp=document.getElementById('askInput');
+    inp.focus();
+    inp.addEventListener('keydown',e=>{
+      if(e.key==='Enter') finishAsk(inp.value.trim()||null);
+    });
+  });
+}
+function finishAsk(v){
+  const r=askResolve; askResolve=null;
+  if(askKeyHandler){ document.getElementById('modal').removeEventListener('keydown',askKeyHandler); askKeyHandler=null; }
+  closeModal();
+  if(r) r(v);
+}
+
+let askKeyHandler=null;
+function askConfirm(title, msg, okLabel){
+  okLabel = okLabel || 'Delete';
+  return new Promise(res=>{
+    askResolve=res;
+    document.getElementById('modal').innerHTML=`
+      <h2>${esc(title)}</h2>
+      <p style="font-size:13.5px;color:var(--muted);line-height:1.5">${msg}</p>
+      <div class="modal-actions">
+        <div class="spacer"></div>
+        <button class="btn" onclick="finishAsk(false)">Cancel</button>
+        <button class="btn danger" onclick="finishAsk(true)">${esc(okLabel)}</button>
+      </div>`;
+    document.getElementById('overlay').classList.add('open');
+    askKeyHandler=e=>{ if(e.key==='Enter') finishAsk(true); };
+    document.getElementById('modal').addEventListener('keydown',askKeyHandler);
+  });
+}
+
+async function addBoard(){
+  const n=await askText('New Board','e.g. My Game');
   if(!n) return;
   const b={id:uid(), name:n, lists:[{id:uid(),name:'Stage 1',cards:[]}]};
   S.boards.push(b); S.active=b.id; save(); render();
 }
-function addList(){
-  const n=prompt('Stage name:'); if(!n) return;
+async function addList(){
+  const n=await askText('New Stage','e.g. Prototype'); if(!n) return;
   board().lists.push({id:uid(), name:n, cards:[]}); save(); render();
 }
-function delList(id){
-  if(!confirm('Delete this list and its cards?')) return;
+async function delList(id){
+  const ok=await askConfirm('Delete List', 'Delete this list and all its cards? This cannot be undone.');
+  if(!ok) return;
   const b=board(); b.lists=b.lists.filter(l=>l.id!==id); save(); render();
 }
 function renameList(id,v){ const l=board().lists.find(x=>x.id===id); l.name=v; save(); }
@@ -483,14 +532,15 @@ function saveCard(){
   c.desc=document.getElementById('mDesc').value;
   save(); closeModal(); render(); toast('Saved ✓');
 }
-function delCard(){
-  if(!confirm('Delete this card?')) return;
+async function delCard(){
+  const ok=await askConfirm('Delete Card', 'Delete this card and its checklist? This cannot be undone.');
+  if(!ok) return;
   const l=board().lists.find(x=>x.id===cur.listId);
   l.cards=l.cards.filter(c=>c.id!==cur.cardId);
   save(); closeModal(); render();
 }
 function closeModal(){ document.getElementById('overlay').classList.remove('open'); cur=null; }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(askResolve) finishAsk(null); else closeModal(); } });
 
 /* ---------- Import / Export ---------- */
 function exportJSON(){
