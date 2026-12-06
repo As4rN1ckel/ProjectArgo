@@ -1,0 +1,29 @@
+{
+  "name": "argo",
+  "productName": "ARGO",
+  "version": "1.0.0",
+  "description": "Golden-fleece roadmap planner for game development",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.argo.planner",
+    "productName": "ARGO",
+    "files": [
+      "main.js",
+      "argo.html"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ]
+    }
+  }
+}

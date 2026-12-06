@@ -8,7 +8,22 @@
 
 ## Usage
 
-Double-click `argo.html`. No install, no server, works offline. Same file + same browser = your data is still there.
+**As a web page:** double-click `argo.html`. No install, no server, works offline.
+
+**As a desktop app (Electron):**
+
+```bash
+# one-time setup (requires Node.js LTS from https://nodejs.org)
+npm install
+
+# run the app
+npm start
+
+# build a Windows .exe (portable + installer, in dist/)
+npm run dist
+```
+
+Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the browser version. Use **Export/Import** to move data between the two.
 
 ## Features
 
@@ -33,6 +48,7 @@ Double-click `argo.html`. No install, no server, works offline. Same file + same
 ## Tech
 
 - **Single file** (`argo.html`, ~23 KB): vanilla HTML + CSS + JS. No frameworks, no build step, no dependencies.
+- **Desktop wrapper:** Electron (`main.js` + `package.json`), built with electron-builder.
 - **Data model:** `boards[] → lists[] → cards[] → checklist[]`; each card has `title`, `desc`, `labels[]` (palette indices).
 - **Storage:** `localStorage` key `argo_data_v1`, saved on every mutation. Import replaces state after validation.
 - Ships pre-seeded with a sample game-dev board; delete it when starting a real project.
