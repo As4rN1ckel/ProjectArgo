@@ -140,7 +140,7 @@
     border-radius:8px; padding:9px 11px; font-size:13.5px; font-family:inherit; outline:none;
   }
   .modal input:focus, .modal textarea:focus{border-color:var(--gold)}
-  .modal textarea{resize:vertical; min-height:70px}
+  .modal textarea{resize:vertical; min-height:110px}
   .label-picker{display:flex; gap:6px; flex-wrap:wrap}
   .label-swatch{width:30px;height:18px;border-radius:6px;cursor:pointer;border:2px solid transparent; opacity:.55}
   .label-swatch.on{opacity:1; border-color:#fff; box-shadow:0 0 0 2px var(--bg2)}
@@ -204,6 +204,27 @@
     padding:2px 9px; font-size:11.5px; font-family:inherit; color:var(--gold-soft); white-space:nowrap;
   }
   .kbd-row .kd{flex:1; color:var(--muted)}
+  /* ---------- Markdown-lite descriptions ----------
+     Rendered HTML is always wrapped in .md and built by md() from esc()'d
+     text, so these selectors only ever style our own fixed tags. */
+  .md p{margin:0 0 6px}
+  .md p:last-child{margin-bottom:0}
+  .md ul{margin:2px 0 6px; padding-left:18px}
+  .md li{margin:1px 0}
+  .md li::marker{color:var(--gold)}
+  .md code{background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:0 5px; font-size:.92em; font-family:Consolas,'Courier New',monospace}
+  .md a{color:var(--gold); text-decoration:none; cursor:pointer}
+  .md a:hover{color:var(--gold-soft); text-decoration:underline}
+  .card-desc{margin-top:6px; font-size:12px; line-height:1.5; word-break:break-word;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden}
+  .md-label{display:flex; align-items:center; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin:14px 0 5px}
+  .md-toggle{margin-left:auto; background:none; border:none; color:var(--muted); cursor:pointer;
+    font-size:11px; font-family:inherit; letter-spacing:0; text-transform:none; padding:0}
+  .md-toggle:hover{color:var(--gold-soft)}
+  .md-toggle.on{color:var(--gold)}
+  .md-hint{font-size:10.5px; color:var(--muted); opacity:.75; margin-top:5px; word-break:break-word}
+  .md-prev{background:var(--bg3); border:1px solid var(--line); border-radius:8px;
+    padding:9px 11px; margin-top:6px; font-size:13.5px; line-height:1.5; word-break:break-word}
 </style>
 </head>
 <body>
@@ -503,6 +524,7 @@ function cardHTML(c, listId){
   const hit = matchExcerpt(c);
   return `<div class="card" draggable="true" data-card="${c.id}" data-list="${listId}" onclick="openCard('${listId}','${c.id}')">
     <div class="card-title">${hl(c.title)}</div>
+    ${c.desc && c.desc.trim()? `<div class="card-desc md">${md(c.desc)}</div>`:''}
     ${hit}
     ${tags.length? `<div class="card-tags">${tags.slice(0,3).map(t=>tagChip(t,true)).join('')}${tags.length>3?`<span class="tag-more">+${tags.length-3}</span>`:''}</div>`:''}
     ${tot? `<div class="card-meta"><span class="card-check ${done===tot?'done':''}">☑ ${done}/${tot}</span><div class="mini-bar"><div style="width:${pct}%"></div></div></div>`:''}
@@ -739,6 +761,7 @@ function newCard(listId){
 
 /* ---------- Card modal ---------- */
 let cur=null; // {listId, card}
+let mdPrevOn=false; // markdown preview pane in the card editor (transient; off by default)
 function openCard(listId, cardId){
   const l=board().lists.find(x=>x.id===listId);
   const c=l.cards.find(x=>x.id===cardId);
@@ -747,8 +770,11 @@ function openCard(listId, cardId){
     <h2>Edit Card</h2>
     <label>Title</label>
     <input type="text" id="mTitle" value="${esc(c.title)}" oninput="curCard().title=this.value">
-    <label>Description</label>
-    <textarea id="mDesc" oninput="syncDesc()">${esc(c.desc)}</textarea>
+    <div class="md-label"><span>Description</span>
+      <button class="md-toggle${mdPrevOn?' on':''}" id="mPrevBtn" onclick="toggleMdPreview()" title="Toggle rendered preview">${mdPrevOn?'Hide preview':'Preview'}</button></div>
+    <textarea id="mDesc" oninput="syncDesc()" placeholder="**bold**, *italic*, \`code\`, &quot;- &quot; bullets, bare links…">${esc(c.desc)}</textarea>
+    <div class="md md-prev" id="mPrev" style="display:${mdPrevOn?'block':'none'}">${md(c.desc)||'<span style="color:var(--muted)">Nothing to preview yet…</span>'}</div>
+    <div class="md-hint">Markdown-lite: **bold** · *italic* · \`code\` · “- ” bullets · blank line = new paragraph · bare URLs auto-link</div>
     <label>Tags</label>
     <div class="tag-picker">${S.tags.length? S.tags.map(t=>
       tagChip(t, (c.tagIds||[]).includes(t.id), `toggleTag('${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the 🏷 Tags button.</span>'}</div>
@@ -775,7 +801,18 @@ function openCard(listId, cardId){
   document.getElementById('overlay').classList.add('open');
   document.getElementById('mTitle').focus();
 }
-function syncDesc(){ curCard().desc = document.getElementById('mDesc').value; saveQuiet(); }
+function syncDesc(){
+  const c=curCard(); c.desc=document.getElementById('mDesc').value; saveQuiet();
+  const p=document.getElementById('mPrev');           // live preview, only while the pane exists
+  if(p) p.innerHTML=md(c.desc)||'<span style="color:var(--muted)">Nothing to preview yet…</span>';
+}
+function toggleMdPreview(){
+  mdPrevOn=!mdPrevOn;
+  const b=document.getElementById('mPrevBtn');
+  b.classList.toggle('on',mdPrevOn);
+  b.textContent=mdPrevOn?'Hide preview':'Preview';
+  document.getElementById('mPrev').style.display=mdPrevOn?'block':'none';
+}
 function curCard(){ return board().lists.find(l=>l.id===cur.listId).cards.find(c=>c.id===cur.cardId); }
 function toggleTag(id){
   const c=curCard();
@@ -992,6 +1029,41 @@ function toast(msg){
   setTimeout(()=>t.classList.remove('show'),1800);
 }
 function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+/* ---------- Markdown-lite (card descriptions) ----------
+   Minimal subset, no library: **bold**, *italic*, `code`, "- " bullet lines
+   (consecutive lines group into one <ul>), blank line = paragraph break,
+   bare URLs auto-linked (gold, new tab). SAFETY: esc() runs FIRST on the raw
+   text; every regex below operates on escaped output and emits only fixed
+   tags, so raw user HTML can never render — <script> typed by a user shows
+   up as literal &lt;script&gt; text. Rendered output belongs in .md wrappers. */
+function mdInline(s){ // s = already-escaped text; single pass, so generated tags
+  // (e.g. an <a href>) are never re-processed by the same regexes.
+  return s.replace(/(`[^`\n]+`)|(\*\*(\S(?:[\s\S]*?\S)?)\*\*)|(\*(\S(?:[^*\n]*?\S)?)\*)|(https?:\/\/[^\s<>"']+)/g,
+    (m, code, bold, bIn, it, iIn, url)=>{
+    if(code) return '<code>'+code.slice(1,-1)+'</code>';              // literal, no recursion
+    if(bold) return '<strong>'+mdInline(bIn)+'</strong>';             // recurse: user text only
+    if(it)   return '<em>'+mdInline(iIn)+'</em>';
+    let u=m, tail='';                                                  // keep trailing punctuation outside the link
+    const t=u.match(/[.,;:!?]+$/); if(t){ tail=t[0]; u=u.slice(0,-tail.length); }
+    return `<a href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${u}</a>${tail}`;
+  });
+}
+function md(src){
+  const lines = esc(src==null?'':String(src)).split(/\r?\n/);
+  let html='', para=[], items=[];
+  const flushP=()=>{ if(para.length){ html+='<p>'+mdInline(para.join(' '))+'</p>'; para=[]; } };
+  const flushL=()=>{ if(items.length){ html+='<ul>'+items.map(t=>'<li>'+mdInline(t)+'</li>').join('')+'</ul>'; items=[]; } };
+  for(const raw of lines){
+    const t=raw.trim();
+    if(!t){ flushP(); flushL(); continue; }                            // blank line ends paragraph + list
+    const b=t.match(/^-\s+(.*)$/);
+    if(b){ flushP(); items.push(b[1]); continue; }                     // "- " line -> bullet
+    flushL(); para.push(t);
+  }
+  flushP(); flushL();
+  return html;
+}
 
 render();
 </script>
