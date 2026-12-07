@@ -34,8 +34,8 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 |---|---|
 | **Boards** | Tabs in the header, one per project. Add / delete (✕ on tab, in-app confirmation modal, last board protected). |
 | **Lists / Stages** | Click-to-rename columns (e.g. Preproduction → Prototype → Production → Launch). Drag whole lists to reorder — drop on left/right half of a target for before/after placement. |
-| **Cards** | Drag & drop between lists (works into empty lists, precise drop position); click to edit title, description. |
-| **Checklists** | Per card, with live progress bar + done counter on the card. |
+| **Cards** | Drag & drop between lists **and within a list** (works into empty lists, precise drop position); click to edit title, description. |
+| **Checklists** | Per card, with live progress bar + done counter on the card. **Drag items to reorder** (gold outline on the target, undoable); add/toggle/delete unaffected. |
 | **Tags** | Named tags (emoji symbol + name + color) on cards **and stages**. 🏷 Tags button opens the manager: create/edit/delete with live usage counts; deleting strips the tag everywhere (undoable). Card editor toggles chips; card faces show up to 3 chips + "+n"; stage headers show chips with a 🏷 edit button. Seeded with 8 game-dev tags (Idea, Bug, Critical, Blocked, Risk, Ready, Polish, Later). |
 | **Search / Filter** | Live search box in the header (placeholder "Search… ( / )"): matches card titles, descriptions, checklist items and tag names, case-insensitive. Click tag chips in the filter row (or the 🔍 toggles in the tag manager) to filter by tag — text + tags combine (AND between filters, OR within tags). Non-matching cards hide, matches highlight in soft gold `<mark>`, lists show filtered/total counts, and a "N of M cards" counter with a Clear button appears while filtering. Drag & drop is blocked with a toast while a filter is active. | 
 | **Roadmap view** | Toggle Board ⇄ Roadmap: stages as a journey timeline with golden progress rings; honors the active filter. |

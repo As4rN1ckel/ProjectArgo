@@ -147,6 +147,9 @@
   .check-row{display:flex; align-items:center; gap:8px; margin-top:6px}
   .check-row input[type=text]{flex:1}
   .check-item{display:flex; align-items:center; gap:9px; padding:6px 0; font-size:13.5px}
+  .check-item[draggable]{cursor:grab}
+  .check-item.dragging{opacity:.4}
+  .check-item.drag-over{outline:1px solid var(--gold); outline-offset:-1px; border-radius:6px}
   .check-item input{accent-color:var(--gold); width:15px; height:15px; cursor:pointer}
   .check-item.done span{text-decoration:line-through; color:var(--muted)}
   .del-item{background:none;border:none;color:var(--muted);cursor:pointer;margin-left:auto;opacity:0}
@@ -635,19 +638,19 @@ function bindDrag(){
       el.classList.remove('drag-over');
       const from=board().lists.find(l=>l.id===dragCard.dataset.list);
       const to=board().lists.find(l=>l.id===el.dataset.list);
-      if(!from||!to||from===to) return;
-      const ci=from.cards.findIndex(c=>c.id===dragCard.dataset.card);
-      // insertion index by Y position: before the card whose midpoint is below cursor
-      let idx=to.cards.length;
+      if(!from||!to) return;
+      const cardId=dragCard.dataset.card;
+      // insertion target by Y position: the card whose midpoint is below the cursor (null = end)
+      let targetId=null;
       const els=[...el.querySelectorAll('.card:not(.dragging)')];
       for(const cEl of els){
         const r=cEl.getBoundingClientRect();
-        if(e.clientY < r.top + r.height/2){
-          idx=to.cards.findIndex(c=>c.id===cEl.dataset.card);
-          break;
-        }
+        if(e.clientY < r.top + r.height/2){ targetId=cEl.dataset.card; break; }
       }
+      const ci=from.cards.findIndex(c=>c.id===cardId);
       const [card]=from.cards.splice(ci,1);
+      // resolve the index AFTER removal, so same-list reorders land on the right slot
+      const idx=targetId? to.cards.findIndex(c=>c.id===targetId) : to.cards.length;
       to.cards.splice(idx,0,card);
       save(); render();
     });
@@ -751,7 +754,9 @@ function openCard(listId, cardId){
       tagChip(t, (c.tagIds||[]).includes(t.id), `toggleTag('${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the 🏷 Tags button.</span>'}</div>
     <label>Checklist</label>
     <div id="mChecks">${c.checklist.map((it,i)=>
-      `<div class="check-item ${it.d?'done':''}">
+      `<div class="check-item ${it.d?'done':''}" draggable="true" title="Drag to reorder"
+        ondragstart="checkDragStart(event,${i})" ondragover="checkDragOver(event)"
+        ondragleave="checkDragLeave(event)" ondrop="checkDrop(event,${i})" ondragend="checkDragEnd()">
         <input type="checkbox" ${it.d?'checked':''} onchange="toggleCheck(${i})">
         <span>${esc(it.t)}</span>
         <button class="del-item" onclick="delCheck(${i})">✕</button>
@@ -784,6 +789,31 @@ function addCheck(){
 }
 function toggleCheck(i){ const it=curCard().checklist[i]; it.d=!it.d; save(); openCard(cur.listId,cur.cardId); render(); }
 function delCheck(i){ curCard().checklist.splice(i,1); save(); openCard(cur.listId,cur.cardId); render(); }
+
+/* ---------- Checklist drag-reorder (inside the card modal) ---------- */
+let dragCheckIdx=null;
+function checkDragStart(e,i){
+  dragCheckIdx=i;
+  e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.setData('text/plain','check'); // required by Firefox
+  e.currentTarget.classList.add('dragging');
+}
+function checkDragOver(e){ e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function checkDragLeave(e){ e.currentTarget.classList.remove('drag-over'); }
+function checkDrop(e,i){
+  e.preventDefault(); e.stopPropagation();
+  const from=dragCheckIdx; dragCheckIdx=null;
+  if(from==null||from===i) return;
+  const cl=curCard().checklist;
+  const [m]=cl.splice(from,1);
+  cl.splice(i,0,m);
+  save();                           // discrete mutation -> undoable (Task 1)
+  openCard(cur.listId,cur.cardId); // re-render so toggle/delete indices stay correct
+}
+function checkDragEnd(){
+  dragCheckIdx=null;
+  document.querySelectorAll('#mChecks .check-item').forEach(x=>x.classList.remove('dragging','drag-over'));
+}
 function saveCard(){
   const c=curCard();
   c.title=document.getElementById('mTitle').value||'Untitled';
