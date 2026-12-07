@@ -37,7 +37,8 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 | **Cards** | Drag & drop between lists (works into empty lists, precise drop position); click to edit title, description. |
 | **Checklists** | Per card, with live progress bar + done counter on the card. |
 | **Tags** | Named tags (emoji symbol + name + color) on cards **and stages**. 🏷 Tags button opens the manager: create/edit/delete with live usage counts; deleting strips the tag everywhere (undoable). Card editor toggles chips; card faces show up to 3 chips + "+n"; stage headers show chips with a 🏷 edit button. Seeded with 8 game-dev tags (Idea, Bug, Critical, Blocked, Risk, Ready, Polish, Later). |
-| **Roadmap view** | Toggle Board ⇄ Roadmap: stages as a journey timeline with golden progress rings. |
+| **Search / Filter** | Live search box in the header (placeholder "Search… ( / )"): matches card titles, descriptions, checklist items and tag names, case-insensitive. Click tag chips in the filter row (or the 🔍 toggles in the tag manager) to filter by tag — text + tags combine (AND between filters, OR within tags). Non-matching cards hide, matches highlight in soft gold `<mark>`, lists show filtered/total counts, and a "N of M cards" counter with a Clear button appears while filtering. Drag & drop is blocked with a toast while a filter is active. | 
+| **Roadmap view** | Toggle Board ⇄ Roadmap: stages as a journey timeline with golden progress rings; honors the active filter. |
 | **Persistence** | Auto-saves to browser `localStorage` on every change. |
 | **Undo / Redo** | `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo — 25-step history. Deletes, moves, renames, edits and imports are undoable; live-typed description text is never snapshotted. |
 | **Backup** | Export / Import full JSON backup from the header. |
@@ -49,19 +50,13 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 - **Typography:** system font stack, letter-spaced logo.
 - **Style:** subtle 1px borders, 12px radii, minimal chrome, no clutter. Dashed borders = "add" affordances. Destructive actions use a red `.btn.danger` in modals.
 - **Icon:** `argoicon.ico` (256×256) — browser tab favicon, Electron window icon, and embedded in the built .exe.
-- **Interactions:** drag cards between lists (Y-position insertion), drag lists to reorder (X-position insertion, gold target highlight), click-to-rename list titles, ESC closes modals, `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` undo-redo, toasts for feedback.
+- **Interactions:** drag cards between lists (Y-position insertion), drag lists to reorder (X-position insertion, gold target highlight), click-to-rename list titles, `/` focuses the search box, ESC closes modals (and clears the search box while it's focused), `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` undo-redo, toasts for feedback. Search/filter state is transient — never persisted, and the filter bar stays hidden when unused.
 - **Modals:** promise-based `askText()` / `askConfirm()` reuse one overlay — Enter confirms, Esc/backdrop cancels.
 
 ## Tech
 
-- **Single file** (`argo.html`, ~27 KB): vanilla HTML + CSS + JS. No frameworks, no build step, no runtime dependencies.
+- **Single file** (`argo.html`, ~45 KB): vanilla HTML + CSS + JS. No frameworks, no build step, no runtime dependencies.
 - **Desktop wrapper:** Electron (`main.js` + `package.json`) with `argoicon.ico`; built with electron-builder (`npm run dist` for installers, `npm run dir` for a portable `dist/win-unpacked/` folder).
 - **Data model:** `boards[] → lists[] → cards[] → checklist[]`; each card has `title`, `desc`, `tagIds[]`, `checklist[]`; lists also carry `tagIds[]`. A root-level `tags[]` library (`{id, name, symbol, color}`) is referenced by both. Legacy `labels[]` palette indices migrate to per-index colored "Label N" tags.
 - **Storage:** versioned `localStorage` — key `argo_data_v3` with a `version` field and a `migrate()` map; legacy `argo_data_v1`/`argo_data_v2` data is auto-migrated on first load. Saved on every mutation. Import replaces state after validation (and migrates).
-- Ships pre-seeded with a sample game-dev board; delete it when starting a real project.
-
-## Roadmap (ideas)
-
-- Move a list between boards
-- Card due dates / priorities
-- Optional file-based saving (survives browser data clears)
+- Ships pre-seeded with a sample game-dev board (a few cards pre-tagged so search/filter has something to demonstrate); delete it when starting a real project.

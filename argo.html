@@ -172,6 +172,28 @@
   ::-webkit-scrollbar-track{background:transparent}
   .toast{position:fixed;bottom:20px;right:20px;background:var(--bg3);border:1px solid var(--gold);color:var(--gold-soft);padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;z-index:99}
   .toast.show{opacity:1}
+  /* ---------- Search & filter ---------- */
+  .search-wrap{margin-left:12px}
+  #searchBox{
+    width:200px; background:var(--bg3); border:1px solid var(--line); color:var(--text);
+    border-radius:8px; padding:7px 11px; font-size:13px; font-family:inherit; outline:none;
+    transition:width .15s, border-color .15s;
+  }
+  #searchBox::placeholder{color:var(--muted)}
+  #searchBox:focus{border-color:var(--gold); width:260px}
+  .filter-bar{display:none; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 20px; background:var(--bg2); border-bottom:1px solid var(--line)}
+  .filter-bar.show{display:flex}
+  .fb-label{font-size:10px; letter-spacing:2px; color:var(--muted)}
+  .fb-count{font-size:12px; color:var(--gold-soft); margin-left:auto; white-space:nowrap}
+  .fb-clear{background:none; border:1px solid var(--line); color:var(--muted); border-radius:8px; padding:3px 12px; cursor:pointer; font-size:12px}
+  .fb-clear:hover{color:var(--gold-soft); border-color:var(--gold)}
+  mark{background:rgba(240,180,41,.25); color:var(--gold-soft); border-radius:3px; padding:0 1px}
+  .card-hit{font-size:11.5px; color:var(--muted); margin-top:6px; line-height:1.45; word-break:break-word}
+  .list-count.hit{color:var(--gold-soft)}
+  .no-hit{color:var(--muted); font-size:12px; padding:12px 4px; text-align:center; border:1px dashed var(--line); border-radius:8px}
+  .tag-row .ft{opacity:.4}
+  .tag-row .ft:hover{opacity:.9}
+  .tag-row .ft.on{opacity:1; filter:drop-shadow(0 0 4px rgba(240,180,41,.7))}
 </style>
 </head>
 <body>
@@ -185,6 +207,11 @@
     </div>
   </div>
   <div class="boards" id="boards"></div>
+  <div class="search-wrap">
+    <input type="text" id="searchBox" placeholder="Search… ( / )" autocomplete="off" spellcheck="false"
+      oninput="setSearch(this.value)"
+      onkeydown="if(event.key==='Escape'){this.value='';setSearch('');}">
+  </div>
   <div class="spacer"></div>
   <div class="view-toggle">
     <button id="btnBoard" class="active" onclick="setView('board')">▦ Board</button>
@@ -196,6 +223,8 @@
   <button class="icon-btn" onclick="document.getElementById('impFile').click()" title="Import backup">⇧ Import</button>
   <input type="file" id="impFile" accept=".json" style="display:none" onchange="importJSON(this)">
 </header>
+
+<div class="filter-bar" id="filterBar"></div>
 
 <main id="main"></main>
 
@@ -279,6 +308,9 @@ function load(){
 
 let S = load() || seed();
 let view = 'board';
+/* Search/filter state is transient view state — deliberately NOT persisted. */
+let searchQ = '';        // live text query
+let filterTagIds = [];   // active tag filters (OR within tags, AND with text)
 
 /* ---------- Undo / Redo ---------- */
 const UNDO_CAP = 25;
@@ -322,31 +354,116 @@ function afterRestore(){
 function uid(){ return Math.random().toString(36).slice(2,10); }
 
 function seed(){
+  const tags = defaultTags();
+  const T = name => tags.find(t=>t.name===name).id; // a few demo tags so search/filter has something to chew on
   const b = {id:uid(), name:'My Game', lists:[
     {id:uid(), name:'Preproduction', tagIds:[], cards:[
-      {id:uid(), title:'Define core game loop', desc:'One sentence: what does the player DO every 30 seconds?', tagIds:[], checklist:[{t:'Genre chosen',d:true},{t:'Core loop documented',d:false}]},
+      {id:uid(), title:'Define core game loop', desc:'One sentence: what does the player DO every 30 seconds?', tagIds:[T('Idea')], checklist:[{t:'Genre chosen',d:true},{t:'Core loop documented',d:false}]},
       {id:uid(), title:'Pick engine & tools', desc:'Godot vs Unity vs GameMaker. Consider scope honesty.', tagIds:[], checklist:[]}
     ]},
     {id:uid(), name:'Prototype', tagIds:[], cards:[
-      {id:uid(), title:'Greybox the main mechanic', desc:'Ugly placeholders are fine. Is it fun? That is the only question.', tagIds:[], checklist:[{t:'Player moves',d:false},{t:'Input responds',d:false},{t:'One win/lose condition',d:false}]},
-      {id:uid(), title:'Playtest with a friend', desc:'', tagIds:[], checklist:[]}
+      {id:uid(), title:'Greybox the main mechanic', desc:'Ugly placeholders are fine. Is it fun? That is the only question.', tagIds:[T('Bug')], checklist:[{t:'Player moves',d:false},{t:'Input responds',d:false},{t:'One win/lose condition',d:false}]},
+      {id:uid(), title:'Playtest with a friend', desc:'', tagIds:[T('Blocked')], checklist:[]}
     ]},
     {id:uid(), name:'Production', tagIds:[], cards:[
-      {id:uid(), title:'Art pass', desc:'', tagIds:[], checklist:[]},
+      {id:uid(), title:'Art pass', desc:'', tagIds:[T('Polish')], checklist:[]},
       {id:uid(), title:'Sound & music', desc:'', tagIds:[], checklist:[]}
     ]},
     {id:uid(), name:'Launch', tagIds:[], cards:[
       {id:uid(), title:'Itch.io page live', desc:'', tagIds:[], checklist:[]}
     ]}
   ]};
-  return {version:DATA_VERSION, tags:defaultTags(), boards:[b], active:b.id};
+  return {version:DATA_VERSION, tags, boards:[b], active:b.id};
 }
 
 function board(){ return S.boards.find(b=>b.id===S.active); }
 
+/* ---------- Search / filter ---------- */
+function qNorm(){ return searchQ.trim().toLowerCase(); }
+function filterActive(){ return !!qNorm() || filterTagIds.length>0; }
+function setSearch(v){ searchQ=v; render(); }
+/* OR within the tag selection; AND between tag selection and text query */
+function cardMatches(c){
+  if(filterTagIds.length && !(c.tagIds||[]).some(id=>filterTagIds.includes(id))) return false;
+  const q=qNorm(); if(!q) return true;
+  if((c.title||'').toLowerCase().includes(q)) return true;
+  if((c.desc||'').toLowerCase().includes(q)) return true;
+  if((c.checklist||[]).some(it=>(it.t||'').toLowerCase().includes(q))) return true;
+  if((c.tagIds||[]).map(tagById).some(t=>t && t.name.toLowerCase().includes(q))) return true;
+  return false;
+}
+/* Escape FIRST, then wrap matches in <mark> — segments are escaped individually,
+   so raw user text can never inject HTML (mark tags are the only HTML added). */
+function hl(text){
+  const s = text==null? '' : String(text);
+  const q = qNorm();
+  if(!q) return esc(s);
+  const low=s.toLowerCase(); let out='', i=0, k;
+  while((k=low.indexOf(q,i))!==-1){
+    out += esc(s.slice(i,k)) + '<mark>' + esc(s.slice(k,k+q.length)) + '</mark>';
+    i = k+q.length;
+  }
+  return out + esc(s.slice(i));
+}
+/* First desc/checklist hit as a small excerpt under the card title (title itself
+   is highlighted in place); keeps card faces compact while filtering. */
+function matchExcerpt(c){
+  const q=qNorm(); if(!q) return '';
+  const d=c.desc||'';
+  let i=d.toLowerCase().indexOf(q);
+  if(i>=0){
+    const s=Math.max(0,i-18), e=Math.min(d.length,i+q.length+42);
+    return `<div class="card-hit">${s>0?'…':''}${hl(d.slice(s,e))}${e<d.length?'…':''}</div>`;
+  }
+  for(const it of (c.checklist||[])){
+    const t=it.t||'', j=t.toLowerCase().indexOf(q);
+    if(j>=0){
+      const s=Math.max(0,j-18), e=Math.min(t.length,j+q.length+42);
+      return `<div class="card-hit">${it.d?'✓':'○'} ${s>0?'…':''}${hl(t.slice(s,e))}${e<t.length?'…':''}</div>`;
+    }
+  }
+  return '';
+}
+/* Tags used anywhere on the current board, plus any actively-filtered tag
+   (so a filter never silently disappears from the bar). */
+function filterBarTags(){
+  const ids=new Set(); const b=board();
+  for(const L of b.lists){
+    (L.tagIds||[]).forEach(i=>ids.add(i));
+    for(const c of L.cards) (c.tagIds||[]).forEach(i=>ids.add(i));
+  }
+  filterTagIds.forEach(i=>ids.add(i));
+  return S.tags.filter(t=>ids.has(t.id));
+}
+function renderFilterBar(){
+  const bar=document.getElementById('filterBar'); if(!bar) return;
+  if(!filterActive()){ bar.className='filter-bar'; bar.innerHTML=''; return; }
+  let shown=0, total=0;
+  for(const L of board().lists){ total+=L.cards.length; shown+=L.cards.filter(cardMatches).length; }
+  const chips = filterBarTags().map(t=>
+    tagChip(t, filterTagIds.includes(t.id), `toggleTagFilter('${t.id}')`)).join('');
+  bar.className='filter-bar show';
+  bar.innerHTML = `<span class="fb-label">FILTER</span>${chips}
+    <span class="fb-count">${shown} of ${total} cards</span>
+    <button class="fb-clear" onclick="clearFilters()">✕ Clear</button>`;
+}
+function toggleTagFilter(id){
+  filterTagIds = filterTagIds.includes(id)? filterTagIds.filter(x=>x!==id) : [...filterTagIds, id];
+  render();
+  if(tmOpen) renderTagManager(); // keep the 🔍 state in sync when toggled from the manager
+}
+function clearFilters(){
+  searchQ=''; filterTagIds=[];
+  const sb=document.getElementById('searchBox'); if(sb) sb.value='';
+  render();
+  if(tmOpen) renderTagManager();
+  toast('Filter cleared');
+}
+
 /* ---------- Rendering ---------- */
 function render(){
   renderBoards();
+  renderFilterBar();
   const m = document.getElementById('main');
   m.innerHTML = view==='board' ? boardView() : roadmapView();
   bindDrag();
@@ -372,8 +489,10 @@ function cardHTML(c, listId){
   const done = c.checklist.filter(x=>x.d).length, tot = c.checklist.length;
   const pct = tot? Math.round(done/tot*100) : 0;
   const tags = (c.tagIds||[]).map(tagById).filter(Boolean);
+  const hit = matchExcerpt(c);
   return `<div class="card" draggable="true" data-card="${c.id}" data-list="${listId}" onclick="openCard('${listId}','${c.id}')">
-    <div class="card-title">${esc(c.title)}</div>
+    <div class="card-title">${hl(c.title)}</div>
+    ${hit}
     ${tags.length? `<div class="card-tags">${tags.slice(0,3).map(t=>tagChip(t,true)).join('')}${tags.length>3?`<span class="tag-more">+${tags.length-3}</span>`:''}</div>`:''}
     ${tot? `<div class="card-meta"><span class="card-check ${done===tot?'done':''}">☑ ${done}/${tot}</span><div class="mini-bar"><div style="width:${pct}%"></div></div></div>`:''}
   </div>`;
@@ -381,7 +500,9 @@ function cardHTML(c, listId){
 
 function boardView(){
   const b = board();
+  const filtering = filterActive();
   return `<div class="board">` + b.lists.map(L=>{
+    const vis = filtering? L.cards.filter(cardMatches) : L.cards;
     const done = L.cards.reduce((a,c)=>a+c.checklist.filter(x=>x.d).length,0);
     const tot = L.cards.reduce((a,c)=>a+c.checklist.length,0);
     const pct = tot? Math.round(done/tot*100):0;
@@ -389,13 +510,13 @@ function boardView(){
     return `<div class="list" draggable="true" data-list="${L.id}">
       <div class="list-head">
         <span class="list-title" title="Click to rename" onclick="editListTitle('${L.id}',this)">${esc(L.name)}</span>
-        <span class="list-count">${L.cards.length}</span>
+        <span class="list-count${filtering?' hit':''}">${filtering? vis.length+'/'+L.cards.length : L.cards.length}</span>
         <button class="tag-btn" onclick="openListTags('${L.id}')" title="Edit stage tags">🏷</button>
         <button class="list-x" onclick="delList('${L.id}')" title="Delete list">✕</button>
       </div>
       ${ltags.length? `<div class="list-tags">${ltags.map(t=>tagChip(t,true)).join('')}</div>`:''}
       <div class="list-progress"><div style="width:${pct}%"></div></div>
-      <div class="cards" data-drop="${L.id}">${L.cards.map(c=>cardHTML(c,L.id)).join('')}</div>
+      <div class="cards" data-drop="${L.id}">${vis.length? vis.map(c=>cardHTML(c,L.id)).join('') : (filtering? '<div class="no-hit">No matching cards</div>':'')}</div>
       <button class="add-card" onclick="newCard('${L.id}')">＋ Add card</button>
     </div>`;
   }).join('') + `<button class="add-list" onclick="addList()">＋ Add stage</button></div>`;
@@ -403,7 +524,9 @@ function boardView(){
 
 function roadmapView(){
   const b = board();
+  const filtering = filterActive();
   return `<div class="roadmap">` + b.lists.map((L,i)=>{
+    const vis = filtering? L.cards.filter(cardMatches) : L.cards;
     const done = L.cards.reduce((a,c)=>a+c.checklist.filter(x=>x.d).length,0);
     const tot = L.cards.reduce((a,c)=>a+c.checklist.length,0);
     const pct = tot? Math.round(done/tot*100):0;
@@ -412,13 +535,13 @@ function roadmapView(){
       <div class="stage-name">${esc(L.name)}</div>
       <div class="stage-ring">
         ${ring(pct)}
-        <div><div class="stage-pct">${pct}%</div><div class="stage-sub">${done}/${tot} checks done<br>${L.cards.length} cards</div></div>
+        <div><div class="stage-pct">${pct}%</div><div class="stage-sub">${done}/${tot} checks done<br>${filtering? vis.length+' of '+L.cards.length+' cards' : L.cards.length+' cards'}</div></div>
       </div>
-      <div class="stage-cards">${L.cards.map(c=>{
+      <div class="stage-cards">${vis.map(c=>{
         const cd = c.checklist.every(x=>x.d) && c.checklist.length;
         const ft=tagById((c.tagIds||[])[0]);
         return `<div class="stage-card">${ft?`<div class="lbl" style="background:${ft.color}"></div>`:'<div class="lbl" style="background:transparent"></div>'}<span class="${cd?'done':''}">${esc(c.title)}</span></div>`;
-      }).join('')||'<div style="color:var(--muted);font-size:12px">No cards yet</div>'}</div>
+      }).join('')||`<div style="color:var(--muted);font-size:12px">${filtering?'No matching cards':'No cards yet'}</div>`}</div>
     </div>`;
   }).join('') + `</div>`;
 }
@@ -445,6 +568,7 @@ function bindDrag(){
   // --- cards: draggable ---
   document.querySelectorAll('.card').forEach(el=>{
     el.addEventListener('dragstart',e=>{
+      if(filterActive()){ e.preventDefault(); toast('Clear filter to move cards'); return; }
       e.stopPropagation();
       dragCard=el; dragList=null;
       el.classList.add('dragging');
@@ -666,15 +790,16 @@ async function delCard(){
   l.cards=l.cards.filter(c=>c.id!==cardId);
   save(); closeModal(); render();
 }
-function closeModal(){ document.getElementById('overlay').classList.remove('open'); cur=null; tmEdit=null; }
+function closeModal(){ document.getElementById('overlay').classList.remove('open'); cur=null; tmEdit=null; tmOpen=false; }
 
 /* ---------- Tag manager & stage tag picker ---------- */
 let tmEdit=null; // null = list view; {id,name,symbol,color} = create/edit form
 function tagById(id){ return S.tags.find(t=>t.id===id); }
 function tagChip(t, on, onclick){
-  return `<span class="tag-chip${on?' on':''}"${onclick?` onclick="${onclick}"`:''}${on?` style="background:${t.color}26; border-color:${t.color}"`:''} title="${esc(t.name)}"><span style="color:${t.color}">${esc(t.symbol)}</span>${esc(t.name)}</span>`;
+  return `<span class="tag-chip${on?' on':''}"${onclick?` onclick="${onclick}"`:''}${on?` style="background:${t.color}26; border-color:${t.color}"`:''} title="${esc(t.name)}"><span style="color:${t.color}">${esc(t.symbol)}</span>${hl(t.name)}</span>`;
 }
-function openTagManager(){ tmEdit=null; renderTagManager(); document.getElementById('overlay').classList.add('open'); }
+let tmOpen=false; // tag manager modal open? (filter toggles from inside it re-render its rows)
+function openTagManager(){ tmEdit=null; tmOpen=true; renderTagManager(); document.getElementById('overlay').classList.add('open'); }
 function renderTagManager(){
   const m=document.getElementById('modal');
   if(tmEdit){
@@ -701,6 +826,7 @@ function renderTagManager(){
       <span class="sym">${esc(t.symbol)}</span>
       <span class="nm">${esc(t.name)}</span>
       <span class="use">${usage(t.id)}×</span>
+      <button class="ft${filterTagIds.includes(t.id)?' on':''}" onclick="toggleTagFilter('${t.id}')" title="Filter board by this tag">🔍</button>
       <button class="ed" onclick="editTagForm('${t.id}')" title="Edit">✎</button>
       <button class="rm" onclick="delTag('${t.id}')" title="Delete tag">✕</button>
     </div>`).join('') : '<div class="tag-empty">No tags yet — create your first one.</div>') +
@@ -725,6 +851,7 @@ async function delTag(id){
   const ok=await askConfirm('Delete Tag', `Delete tag <b style="color:var(--text)">${esc(t.name)}</b>? It will be removed from all cards and stages.`);
   if(!ok) return;
   S.tags=S.tags.filter(x=>x.id!==id);
+  filterTagIds=filterTagIds.filter(x=>x!==id); // don't keep filtering by a deleted tag
   for(const b of S.boards) for(const L of b.lists){
     L.tagIds=(L.tagIds||[]).filter(x=>x!==id);
     for(const c of L.cards) c.tagIds=(c.tagIds||[]).filter(x=>x!==id);
@@ -750,6 +877,16 @@ function toggleListTag(listId, tagId){
 }
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ if(askResolve) finishAsk(null); else closeModal(); return; }
+  if(e.key==='/' && !e.ctrlKey && !e.metaKey && !e.altKey){
+    // "/" focuses search — but never while typing somewhere or with a modal open
+    const t=e.target||{}, tag=(t.tagName||'').toLowerCase();
+    if(tag==='input'||tag==='textarea'||t.isContentEditable) return;
+    if(document.getElementById('overlay').classList.contains('open')) return;
+    e.preventDefault();
+    const sb=document.getElementById('searchBox');
+    if(sb){ sb.focus(); sb.select(); }
+    return;
+  }
   if(!(e.ctrlKey||e.metaKey)) return;   // never intercept plain typing — only Ctrl/Cmd combos
   const k=(e.key||'').toLowerCase();
   if(k==='z'){ e.preventDefault(); if(e.shiftKey) redo(); else undo(); }
