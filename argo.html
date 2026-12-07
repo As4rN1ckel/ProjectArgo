@@ -268,13 +268,10 @@
 <div class="toast" id="toast"></div>
 
 <script>
-// first 8 = original palette (legacy label indices map onto these), +6 tag colors
+// tag colors for the tag library (first 8 = original palette)
 const PALETTE = ['#f0b429','#e05c5c','#5c9ce0','#5cb85c','#a06ee0','#e07fb0','#4ecdc4','#e0964e',
                  '#d9cf4e','#9ad94e','#4ec9d9','#6e6ee0','#d94ed9','#8b8f9a'];
-const LS_KEY = 'argo_data_v3';      // current storage key
-const LS_KEY_V2 = 'argo_data_v2';   // legacy keys: read as fallback, migrated once
-const LS_KEY_V1 = 'argo_data_v1';
-const DATA_VERSION = 3;
+const LS_KEY = 'argo_data_v3';   // the one storage key (prototype: plain JSON, as-is)
 
 /* Default game-dev tag library — user-editable via the Tags manager */
 function defaultTags(){
@@ -290,52 +287,8 @@ function defaultTags(){
   ];
 }
 
-/* ---------- Data versioning ---------- */
-/* MIGRATIONS[n] upgrades data from version n to n+1. The chain runs once in
-   load(); migrated data is written straight back to the current key. */
-const MIGRATIONS = {
-  1: d => { // v1 -> v2: stamp version, defensively normalize card fields
-    for(const b of (d.boards||[])) for(const L of (b.lists||[])) for(const c of (L.cards||[])){
-      c.desc = c.desc || '';
-      if(!Array.isArray(c.labels)) c.labels = [];
-      if(!Array.isArray(c.checklist)) c.checklist = [];
-    }
-    return d;
-  },
-  2: d => { // v2 -> v3: tag system — labels[] palette indices become tagIds[] pointing at legacy tags
-    if(!Array.isArray(d.tags)) d.tags = defaultTags();
-    const legacy={};
-    const mkLegacy=i=>{ // one generic colored tag per palette index actually used, so nothing is lost
-      if(!(i in legacy)){
-        const t={id:uid(), name:'Label '+(i+1), symbol:'●', color:PALETTE[i]||PALETTE[0]};
-        d.tags.push(t); legacy[i]=t.id;
-      }
-      return legacy[i];
-    };
-    for(const b of (d.boards||[])) for(const L of (b.lists||[])){
-      if(!Array.isArray(L.tagIds)) L.tagIds=[];
-      for(const c of (L.cards||[])){
-        c.tagIds = Array.isArray(c.labels)? c.labels.map(mkLegacy) : (Array.isArray(c.tagIds)? c.tagIds : []);
-        delete c.labels;
-      }
-    }
-    return d;
-  }
-};
-function migrate(data){
-  let v = data.version || 1;
-  while(v < DATA_VERSION && MIGRATIONS[v]){ data = MIGRATIONS[v](data); v++; }
-  data.version = DATA_VERSION;
-  if(!Array.isArray(data.tags) || !data.tags.length) data.tags = defaultTags();
-  return data;
-}
-function readLS(key){ try{ const d=JSON.parse(localStorage.getItem(key)); return (d && Array.isArray(d.boards)) ? d : null; }catch(e){ return null; } }
-function load(){
-  const d = readLS(LS_KEY) || readLS(LS_KEY_V2) || readLS(LS_KEY_V1);
-  if(!d) return null;
-  const m = migrate(d);
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(m)); }catch(e){} // write-through: migration runs once
-  return m;
+function load(){ // read the one storage key; null if absent, corrupt, or shapeless
+  try{ const d=JSON.parse(localStorage.getItem(LS_KEY)); return (d && Array.isArray(d.boards)) ? d : null; }catch(e){ return null; }
 }
 
 let S = load() || seed();
@@ -405,7 +358,7 @@ function seed(){
       {id:uid(), title:'Itch.io page live', desc:'', tagIds:[], checklist:[]}
     ]}
   ]};
-  return {version:DATA_VERSION, tags, boards:[b], active:b.id};
+  return {tags, boards:[b], active:b.id};
 }
 
 function board(){ return S.boards.find(b=>b.id===S.active); }
@@ -1020,7 +973,7 @@ function exportJSON(){
 function importJSON(inp){
   const f=inp.files[0]; if(!f) return;
   const r=new FileReader();
-  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.boards) throw 0; S=migrate(d); S.active=S.boards[0].id; save(); render(); toast('Imported ✓'); }catch(e){ toast('Invalid file'); } };
+  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.boards) throw 0; S=d; S.active=S.boards[0].id; save(); render(); toast('Imported ✓'); }catch(e){ toast('Invalid file'); } };
   r.readAsText(f); inp.value='';
 }
 function toast(msg){

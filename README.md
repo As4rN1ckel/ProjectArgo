@@ -57,8 +57,8 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 
 ## Tech
 
-- **Single file** (`argo.html`, ~54 KB): vanilla HTML + CSS + JS. No frameworks, no build step, no runtime dependencies. Markdown rendering is a tiny escape-first regex pass (`md()`), not a library — no data-model change, so stored data and the storage version stay untouched.
+- **Single file** (`argo.html`, ~52 KB): vanilla HTML + CSS + JS. No frameworks, no build step, no runtime dependencies. Markdown rendering is a tiny escape-first regex pass (`md()`), not a library — no data-model change, so stored data stays untouched.
 - **Desktop wrapper:** Electron (`main.js` + `package.json`) with `argoicon.ico`; built with electron-builder (`npm run dist` for installers, `npm run dir` for a portable `dist/win-unpacked/` folder).
-- **Data model:** `boards[] → lists[] → cards[] → checklist[]`; each card has `title`, `desc`, `tagIds[]`, `checklist[]`; lists also carry `tagIds[]`. A root-level `tags[]` library (`{id, name, symbol, color}`) is referenced by both. Legacy `labels[]` palette indices migrate to per-index colored "Label N" tags.
-- **Storage:** versioned `localStorage` — key `argo_data_v3` with a `version` field and a `migrate()` map; legacy `argo_data_v1`/`argo_data_v2` data is auto-migrated on first load. Saved on every mutation. Import replaces state after validation (and migrates).
+- **Data model:** `boards[] → lists[] → cards[] → checklist[]`; each card has `title`, `desc`, `tagIds[]`, `checklist[]`; lists also carry `tagIds[]`. A root-level `tags[]` library (`{id, name, symbol, color}`) is referenced by both.
+- **Storage:** `localStorage` under one key, `argo_data_v3` — plain JSON, read as-is. Saved on every mutation. Import replaces state after validating it has a `boards` array.
 - Ships pre-seeded with a sample game-dev board (a few cards pre-tagged so search/filter has something to demonstrate); delete it when starting a real project.
