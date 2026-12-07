@@ -40,6 +40,7 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 | **Search / Filter** | Live search box in the header (placeholder "Search… ( / )"): matches card titles, descriptions, checklist items and tag names, case-insensitive. Click tag chips in the filter row (or the 🔍 toggles in the tag manager) to filter by tag — text + tags combine (AND between filters, OR within tags). Non-matching cards hide, matches highlight in soft gold `<mark>`, lists show filtered/total counts, and a "N of M cards" counter with a Clear button appears while filtering. Drag & drop is blocked with a toast while a filter is active. | 
 | **Roadmap view** | Toggle Board ⇄ Roadmap: stages as a journey timeline with golden progress rings; honors the active filter. |
 | **Persistence** | Auto-saves to browser `localStorage` on every change. |
+| **Keyboard shortcuts** | `/` focus search · `n` new card (hovered list, else first) · `v` toggle Board/Roadmap · `←`/`→` switch board tabs · `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` undo-redo · `?` help overlay · `Esc` close modal / clear search & filters. Single-key shortcuts are inert while typing or with a modal open; the `?` header button opens the same help. |
 | **Undo / Redo** | `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo — 25-step history. Deletes, moves, renames, edits and imports are undoable; live-typed description text is never snapshotted. |
 | **Backup** | Export / Import full JSON backup from the header. |
 | **Custom dialogs** | All prompts & confirmations are in-app modals — no native `prompt()`/`confirm()` anywhere (Electron doesn't support `prompt()`). |
@@ -50,7 +51,7 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 - **Typography:** system font stack, letter-spaced logo.
 - **Style:** subtle 1px borders, 12px radii, minimal chrome, no clutter. Dashed borders = "add" affordances. Destructive actions use a red `.btn.danger` in modals.
 - **Icon:** `argoicon.ico` (256×256) — browser tab favicon, Electron window icon, and embedded in the built .exe.
-- **Interactions:** drag cards between lists (Y-position insertion), drag lists to reorder (X-position insertion, gold target highlight), click-to-rename list titles, `/` focuses the search box, ESC closes modals (and clears the search box while it's focused), `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` undo-redo, toasts for feedback. Search/filter state is transient — never persisted, and the filter bar stays hidden when unused.
+- **Interactions:** drag cards between lists (Y-position insertion), drag lists to reorder (X-position insertion, gold target highlight), click-to-rename list titles, full keyboard shortcuts (`?` opens the in-app help overlay listing them all), toasts for feedback. Search/filter state is transient — never persisted, and the filter bar stays hidden when unused.
 - **Modals:** promise-based `askText()` / `askConfirm()` reuse one overlay — Enter confirms, Esc/backdrop cancels.
 
 ## Tech
