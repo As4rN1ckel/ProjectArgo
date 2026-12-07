@@ -39,6 +39,7 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 | **Labels / Colors** | 8-color palette, toggleable per card. |
 | **Roadmap view** | Toggle Board ⇄ Roadmap: stages as a journey timeline with golden progress rings. |
 | **Persistence** | Auto-saves to browser `localStorage` on every change. |
+| **Undo / Redo** | `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo — 25-step history. Deletes, moves, renames, edits and imports are undoable; live-typed description text is never snapshotted. |
 | **Backup** | Export / Import full JSON backup from the header. |
 | **Custom dialogs** | All prompts & confirmations are in-app modals — no native `prompt()`/`confirm()` anywhere (Electron doesn't support `prompt()`). |
 
@@ -48,7 +49,7 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 - **Typography:** system font stack, letter-spaced logo.
 - **Style:** subtle 1px borders, 12px radii, minimal chrome, no clutter. Dashed borders = "add" affordances. Destructive actions use a red `.btn.danger` in modals.
 - **Icon:** `argoicon.ico` (256×256) — browser tab favicon, Electron window icon, and embedded in the built .exe.
-- **Interactions:** drag cards between lists (Y-position insertion), drag lists to reorder (X-position insertion, gold target highlight), click-to-rename list titles, ESC closes modals, toasts for feedback.
+- **Interactions:** drag cards between lists (Y-position insertion), drag lists to reorder (X-position insertion, gold target highlight), click-to-rename list titles, ESC closes modals, `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` undo-redo, toasts for feedback.
 - **Modals:** promise-based `askText()` / `askConfirm()` reuse one overlay — Enter confirms, Esc/backdrop cancels.
 
 ## Tech
@@ -56,7 +57,7 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 - **Single file** (`argo.html`, ~27 KB): vanilla HTML + CSS + JS. No frameworks, no build step, no runtime dependencies.
 - **Desktop wrapper:** Electron (`main.js` + `package.json`) with `argoicon.ico`; built with electron-builder (`npm run dist` for installers, `npm run dir` for a portable `dist/win-unpacked/` folder).
 - **Data model:** `boards[] → lists[] → cards[] → checklist[]`; each card has `title`, `desc`, `labels[]` (palette indices).
-- **Storage:** `localStorage` key `argo_data_v1`, saved on every mutation. Import replaces state after validation.
+- **Storage:** versioned `localStorage` — key `argo_data_v2` with a `version` field and a `migrate()` map; legacy `argo_data_v1` data is auto-migrated on first load. Saved on every mutation. Import replaces state after validation (and migrates).
 - Ships pre-seeded with a sample game-dev board; delete it when starting a real project.
 
 ## Roadmap (ideas)
