@@ -79,8 +79,16 @@
   .card:hover{border-color:#3a3f4b}
   .card.dragging{opacity:.4}
   .card-title{font-size:13.5px; line-height:1.35; word-break:break-word}
-  .card-labels{display:flex; flex-wrap:wrap; gap:4px; margin-top:7px}
-  .label-dot{height:8px; width:26px; border-radius:5px}
+  .card-tags{display:flex; flex-wrap:wrap; gap:4px; margin-top:7px}
+  .tag-chip{display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:20px; font-size:11px; border:1px solid var(--line); background:var(--bg3); color:var(--muted); white-space:nowrap}
+  .tag-chip.on{color:var(--text)}
+  .tag-chip[onclick]{cursor:pointer}
+  .tag-chip[onclick]:hover{opacity:.8}
+  .card-tags .tag-chip, .list-tags .tag-chip{font-size:10px; padding:1px 7px}
+  .tag-more{font-size:10px; color:var(--muted); padding:1px 7px; border:1px dashed var(--line); border-radius:20px}
+  .list-tags{display:flex; flex-wrap:wrap; gap:4px; padding:0 14px 8px}
+  .tag-btn{background:none; border:none; color:var(--muted); cursor:pointer; font-size:12px; opacity:.55; padding:2px 4px}
+  .tag-btn:hover{color:var(--gold-soft); opacity:1}
   .card-meta{display:flex; gap:10px; margin-top:7px; font-size:11px; color:var(--muted); align-items:center}
   .card-check.done{color:var(--gold-soft)}
   .mini-bar{flex:1;height:3px;background:var(--bg);border-radius:2px;overflow:hidden;max-width:60px}
@@ -144,6 +152,15 @@
   .del-item{background:none;border:none;color:var(--muted);cursor:pointer;margin-left:auto;opacity:0}
   .check-item:hover .del-item{opacity:1}
   .del-item:hover{color:#e05c5c}
+  .tag-row{display:flex; align-items:center; gap:10px; padding:7px 2px; border-bottom:1px solid var(--line); font-size:13px}
+  .tag-row .dot{width:12px; height:12px; border-radius:4px; flex-shrink:0}
+  .tag-row .sym{width:24px; text-align:center; font-size:14px}
+  .tag-row .nm{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .tag-row .use{font-size:11px; color:var(--muted)}
+  .tag-row button{background:none; border:none; color:var(--muted); cursor:pointer; font-size:13px}
+  .tag-row .ed:hover{color:var(--gold-soft)}
+  .tag-row .rm:hover{color:#e05c5c}
+  .tag-empty{color:var(--muted); font-size:12.5px; padding:8px 0}
   .modal-actions{display:flex; gap:10px; margin-top:20px}
   .btn{padding:9px 18px; border-radius:8px; border:1px solid var(--line); background:var(--bg3); color:var(--text); cursor:pointer; font-size:13px}
   .btn:hover{border-color:var(--gold)}
@@ -174,6 +191,7 @@
     <button id="btnRoad" onclick="setView('road')">➤ Roadmap</button>
   </div>
   <button class="icon-btn" onclick="addBoard()">＋ Board</button>
+  <button class="icon-btn" onclick="openTagManager()" title="Manage tags">🏷 Tags</button>
   <button class="icon-btn" onclick="exportJSON()" title="Export backup">⇩ Export</button>
   <button class="icon-btn" onclick="document.getElementById('impFile').click()" title="Import backup">⇧ Import</button>
   <input type="file" id="impFile" accept=".json" style="display:none" onchange="importJSON(this)">
@@ -189,10 +207,27 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const PALETTE = ['#f0b429','#e05c5c','#5c9ce0','#5cb85c','#a06ee0','#e07fb0','#4ecdc4','#e0964e'];
-const LS_KEY = 'argo_data_v2';      // current storage key
-const LS_KEY_V1 = 'argo_data_v1';   // legacy key: read as fallback, migrated once
-const DATA_VERSION = 2;
+// first 8 = original palette (legacy label indices map onto these), +6 tag colors
+const PALETTE = ['#f0b429','#e05c5c','#5c9ce0','#5cb85c','#a06ee0','#e07fb0','#4ecdc4','#e0964e',
+                 '#d9cf4e','#9ad94e','#4ec9d9','#6e6ee0','#d94ed9','#8b8f9a'];
+const LS_KEY = 'argo_data_v3';      // current storage key
+const LS_KEY_V2 = 'argo_data_v2';   // legacy keys: read as fallback, migrated once
+const LS_KEY_V1 = 'argo_data_v1';
+const DATA_VERSION = 3;
+
+/* Default game-dev tag library — user-editable via the Tags manager */
+function defaultTags(){
+  return [
+    {id:uid(), name:'Idea',     symbol:'💡', color:'#f0b429'},
+    {id:uid(), name:'Bug',      symbol:'🐛', color:'#e05c5c'},
+    {id:uid(), name:'Critical', symbol:'🔥', color:'#e0964e'},
+    {id:uid(), name:'Blocked',  symbol:'⛔', color:'#8b8f9a'},
+    {id:uid(), name:'Risk',     symbol:'⚠️', color:'#d9cf4e'},
+    {id:uid(), name:'Ready',    symbol:'✅', color:'#5cb85c'},
+    {id:uid(), name:'Polish',   symbol:'✨', color:'#a06ee0'},
+    {id:uid(), name:'Later',    symbol:'🕒', color:'#5c9ce0'}
+  ];
+}
 
 /* ---------- Data versioning ---------- */
 /* MIGRATIONS[n] upgrades data from version n to n+1. The chain runs once in
@@ -205,17 +240,37 @@ const MIGRATIONS = {
       if(!Array.isArray(c.checklist)) c.checklist = [];
     }
     return d;
+  },
+  2: d => { // v2 -> v3: tag system — labels[] palette indices become tagIds[] pointing at legacy tags
+    if(!Array.isArray(d.tags)) d.tags = defaultTags();
+    const legacy={};
+    const mkLegacy=i=>{ // one generic colored tag per palette index actually used, so nothing is lost
+      if(!(i in legacy)){
+        const t={id:uid(), name:'Label '+(i+1), symbol:'●', color:PALETTE[i]||PALETTE[0]};
+        d.tags.push(t); legacy[i]=t.id;
+      }
+      return legacy[i];
+    };
+    for(const b of (d.boards||[])) for(const L of (b.lists||[])){
+      if(!Array.isArray(L.tagIds)) L.tagIds=[];
+      for(const c of (L.cards||[])){
+        c.tagIds = Array.isArray(c.labels)? c.labels.map(mkLegacy) : (Array.isArray(c.tagIds)? c.tagIds : []);
+        delete c.labels;
+      }
+    }
+    return d;
   }
 };
 function migrate(data){
   let v = data.version || 1;
   while(v < DATA_VERSION && MIGRATIONS[v]){ data = MIGRATIONS[v](data); v++; }
   data.version = DATA_VERSION;
+  if(!Array.isArray(data.tags) || !data.tags.length) data.tags = defaultTags();
   return data;
 }
 function readLS(key){ try{ const d=JSON.parse(localStorage.getItem(key)); return (d && Array.isArray(d.boards)) ? d : null; }catch(e){ return null; } }
 function load(){
-  const d = readLS(LS_KEY) || readLS(LS_KEY_V1);
+  const d = readLS(LS_KEY) || readLS(LS_KEY_V2) || readLS(LS_KEY_V1);
   if(!d) return null;
   const m = migrate(d);
   try{ localStorage.setItem(LS_KEY, JSON.stringify(m)); }catch(e){} // write-through: migration runs once
@@ -260,7 +315,7 @@ function redo(){
 }
 function afterRestore(){
   if(askResolve) finishAsk(null);   // cancel any open prompt/confirm
-  else if(cur) closeModal();        // modal may point at restored/deleted data
+  else if(document.getElementById('overlay').classList.contains('open')) closeModal(); // editor / tag manager / picker may be stale
   persist(); render();
 }
 
@@ -268,23 +323,23 @@ function uid(){ return Math.random().toString(36).slice(2,10); }
 
 function seed(){
   const b = {id:uid(), name:'My Game', lists:[
-    {id:uid(), name:'Preproduction', cards:[
-      {id:uid(), title:'Define core game loop', desc:'One sentence: what does the player DO every 30 seconds?', labels:[0], checklist:[{t:'Genre chosen',d:true},{t:'Core loop documented',d:false}]},
-      {id:uid(), title:'Pick engine & tools', desc:'Godot vs Unity vs GameMaker. Consider scope honesty.', labels:[2], checklist:[]}
+    {id:uid(), name:'Preproduction', tagIds:[], cards:[
+      {id:uid(), title:'Define core game loop', desc:'One sentence: what does the player DO every 30 seconds?', tagIds:[], checklist:[{t:'Genre chosen',d:true},{t:'Core loop documented',d:false}]},
+      {id:uid(), title:'Pick engine & tools', desc:'Godot vs Unity vs GameMaker. Consider scope honesty.', tagIds:[], checklist:[]}
     ]},
-    {id:uid(), name:'Prototype', cards:[
-      {id:uid(), title:'Greybox the main mechanic', desc:'Ugly placeholders are fine. Is it fun? That is the only question.', labels:[0,3], checklist:[{t:'Player moves',d:false},{t:'Input responds',d:false},{t:'One win/lose condition',d:false}]},
-      {id:uid(), title:'Playtest with a friend', desc:'', labels:[], checklist:[]}
+    {id:uid(), name:'Prototype', tagIds:[], cards:[
+      {id:uid(), title:'Greybox the main mechanic', desc:'Ugly placeholders are fine. Is it fun? That is the only question.', tagIds:[], checklist:[{t:'Player moves',d:false},{t:'Input responds',d:false},{t:'One win/lose condition',d:false}]},
+      {id:uid(), title:'Playtest with a friend', desc:'', tagIds:[], checklist:[]}
     ]},
-    {id:uid(), name:'Production', cards:[
-      {id:uid(), title:'Art pass', desc:'', labels:[4], checklist:[]},
-      {id:uid(), title:'Sound & music', desc:'', labels:[], checklist:[]}
+    {id:uid(), name:'Production', tagIds:[], cards:[
+      {id:uid(), title:'Art pass', desc:'', tagIds:[], checklist:[]},
+      {id:uid(), title:'Sound & music', desc:'', tagIds:[], checklist:[]}
     ]},
-    {id:uid(), name:'Launch', cards:[
-      {id:uid(), title:'Itch.io page live', desc:'', labels:[0], checklist:[]}
+    {id:uid(), name:'Launch', tagIds:[], cards:[
+      {id:uid(), title:'Itch.io page live', desc:'', tagIds:[], checklist:[]}
     ]}
   ]};
-  return {version:DATA_VERSION, boards:[b], active:b.id};
+  return {version:DATA_VERSION, tags:defaultTags(), boards:[b], active:b.id};
 }
 
 function board(){ return S.boards.find(b=>b.id===S.active); }
@@ -316,9 +371,10 @@ async function delBoard(id){
 function cardHTML(c, listId){
   const done = c.checklist.filter(x=>x.d).length, tot = c.checklist.length;
   const pct = tot? Math.round(done/tot*100) : 0;
+  const tags = (c.tagIds||[]).map(tagById).filter(Boolean);
   return `<div class="card" draggable="true" data-card="${c.id}" data-list="${listId}" onclick="openCard('${listId}','${c.id}')">
     <div class="card-title">${esc(c.title)}</div>
-    ${c.labels.length? `<div class="card-labels">${c.labels.map(i=>`<div class="label-dot" style="background:${PALETTE[i]}"></div>`).join('')}</div>`:''}
+    ${tags.length? `<div class="card-tags">${tags.slice(0,3).map(t=>tagChip(t,true)).join('')}${tags.length>3?`<span class="tag-more">+${tags.length-3}</span>`:''}</div>`:''}
     ${tot? `<div class="card-meta"><span class="card-check ${done===tot?'done':''}">☑ ${done}/${tot}</span><div class="mini-bar"><div style="width:${pct}%"></div></div></div>`:''}
   </div>`;
 }
@@ -329,12 +385,15 @@ function boardView(){
     const done = L.cards.reduce((a,c)=>a+c.checklist.filter(x=>x.d).length,0);
     const tot = L.cards.reduce((a,c)=>a+c.checklist.length,0);
     const pct = tot? Math.round(done/tot*100):0;
+    const ltags = (L.tagIds||[]).map(tagById).filter(Boolean);
     return `<div class="list" draggable="true" data-list="${L.id}">
       <div class="list-head">
         <span class="list-title" title="Click to rename" onclick="editListTitle('${L.id}',this)">${esc(L.name)}</span>
         <span class="list-count">${L.cards.length}</span>
+        <button class="tag-btn" onclick="openListTags('${L.id}')" title="Edit stage tags">🏷</button>
         <button class="list-x" onclick="delList('${L.id}')" title="Delete list">✕</button>
       </div>
+      ${ltags.length? `<div class="list-tags">${ltags.map(t=>tagChip(t,true)).join('')}</div>`:''}
       <div class="list-progress"><div style="width:${pct}%"></div></div>
       <div class="cards" data-drop="${L.id}">${L.cards.map(c=>cardHTML(c,L.id)).join('')}</div>
       <button class="add-card" onclick="newCard('${L.id}')">＋ Add card</button>
@@ -357,7 +416,8 @@ function roadmapView(){
       </div>
       <div class="stage-cards">${L.cards.map(c=>{
         const cd = c.checklist.every(x=>x.d) && c.checklist.length;
-        return `<div class="stage-card">${c.labels.length?`<div class="lbl" style="background:${PALETTE[c.labels[0]]}"></div>`:'<div class="lbl" style="background:transparent"></div>'}<span class="${cd?'done':''}">${esc(c.title)}</span></div>`;
+        const ft=tagById((c.tagIds||[])[0]);
+        return `<div class="stage-card">${ft?`<div class="lbl" style="background:${ft.color}"></div>`:'<div class="lbl" style="background:transparent"></div>'}<span class="${cd?'done':''}">${esc(c.title)}</span></div>`;
       }).join('')||'<div style="color:var(--muted);font-size:12px">No cards yet</div>'}</div>
     </div>`;
   }).join('') + `</div>`;
@@ -518,7 +578,7 @@ async function addBoard(){
 }
 async function addList(){
   const n=await askText('New Stage','e.g. Prototype'); if(!n) return;
-  board().lists.push({id:uid(), name:n, cards:[]}); save(); render();
+  board().lists.push({id:uid(), name:n, tagIds:[], cards:[]}); save(); render();
 }
 async function delList(id){
   const ok=await askConfirm('Delete List', 'Delete this list and all its cards? You can undo this with Ctrl+Z.');
@@ -537,7 +597,7 @@ function editListTitle(id, span){
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){ inp.value=l.name; inp.blur(); } });
 }
 function newCard(listId){
-  const c={id:uid(), title:'New card', desc:'', labels:[], checklist:[]};
+  const c={id:uid(), title:'New card', desc:'', tagIds:[], checklist:[]};
   board().lists.find(l=>l.id===listId).cards.push(c);
   save(); render(); openCard(listId, c.id);
 }
@@ -551,13 +611,12 @@ function openCard(listId, cardId){
   document.getElementById('modal').innerHTML = `
     <h2>Edit Card</h2>
     <label>Title</label>
-    <input type="text" id="mTitle" value="${esc(c.title)}" oninput="cur.title=this.value">
+    <input type="text" id="mTitle" value="${esc(c.title)}" oninput="curCard().title=this.value">
     <label>Description</label>
     <textarea id="mDesc" oninput="syncDesc()">${esc(c.desc)}</textarea>
-    <label>Labels / Colors</label>
-    <div class="label-picker">${PALETTE.map((p,i)=>
-      `<div class="label-swatch ${c.labels.includes(i)?'on':''}" style="background:${p}" onclick="toggleLabel(${i})"></div>`).join('')}
-    </div>
+    <label>Tags</label>
+    <div class="tag-picker">${S.tags.length? S.tags.map(t=>
+      tagChip(t, (c.tagIds||[]).includes(t.id), `toggleTag('${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the 🏷 Tags button.</span>'}</div>
     <label>Checklist</label>
     <div id="mChecks">${c.checklist.map((it,i)=>
       `<div class="check-item ${it.d?'done':''}">
@@ -581,9 +640,9 @@ function openCard(listId, cardId){
 }
 function syncDesc(){ curCard().desc = document.getElementById('mDesc').value; saveQuiet(); }
 function curCard(){ return board().lists.find(l=>l.id===cur.listId).cards.find(c=>c.id===cur.cardId); }
-function toggleLabel(i){
+function toggleTag(id){
   const c=curCard();
-  c.labels = c.labels.includes(i)? c.labels.filter(x=>x!==i) : [...c.labels, i];
+  c.tagIds = c.tagIds.includes(id)? c.tagIds.filter(x=>x!==id) : [...c.tagIds, id];
   save(); openCard(cur.listId, cur.cardId); render();
 }
 function addCheck(){
@@ -607,7 +666,88 @@ async function delCard(){
   l.cards=l.cards.filter(c=>c.id!==cardId);
   save(); closeModal(); render();
 }
-function closeModal(){ document.getElementById('overlay').classList.remove('open'); cur=null; }
+function closeModal(){ document.getElementById('overlay').classList.remove('open'); cur=null; tmEdit=null; }
+
+/* ---------- Tag manager & stage tag picker ---------- */
+let tmEdit=null; // null = list view; {id,name,symbol,color} = create/edit form
+function tagById(id){ return S.tags.find(t=>t.id===id); }
+function tagChip(t, on, onclick){
+  return `<span class="tag-chip${on?' on':''}"${onclick?` onclick="${onclick}"`:''}${on?` style="background:${t.color}26; border-color:${t.color}"`:''} title="${esc(t.name)}"><span style="color:${t.color}">${esc(t.symbol)}</span>${esc(t.name)}</span>`;
+}
+function openTagManager(){ tmEdit=null; renderTagManager(); document.getElementById('overlay').classList.add('open'); }
+function renderTagManager(){
+  const m=document.getElementById('modal');
+  if(tmEdit){
+    m.innerHTML=`<h2>${tmEdit.id?'Edit tag':'New tag'}</h2>
+      <label>Name</label>
+      <input type="text" id="tmName" value="${esc(tmEdit.name)}" oninput="tmEdit.name=this.value" placeholder="e.g. Critical">
+      <label>Symbol</label>
+      <input type="text" id="tmSym" value="${esc(tmEdit.symbol)}" oninput="tmEdit.symbol=this.value" placeholder="emoji or letter" maxlength="8">
+      <label>Color</label>
+      <div class="label-picker">${PALETTE.map((p,i)=>
+        `<div class="label-swatch ${p===tmEdit.color?'on':''}" style="background:${p}" onclick="tmPickColor(${i})"></div>`).join('')}
+      </div>
+      <div class="modal-actions"><div class="spacer"></div>
+        <button class="btn" onclick="tmEdit=null;renderTagManager()">Back</button>
+        <button class="btn gold" onclick="saveTagForm()">${tmEdit.id?'Save':'Create'}</button></div>`;
+    return;
+  }
+  const usage=id=>{ let n=0; for(const b of S.boards) for(const L of b.lists){
+    if((L.tagIds||[]).includes(id)) n++;
+    for(const c of L.cards) if((c.tagIds||[]).includes(id)) n++; } return n; };
+  m.innerHTML=`<h2>Tags</h2>` + (S.tags.length? S.tags.map(t=>`
+    <div class="tag-row">
+      <span class="dot" style="background:${t.color}"></span>
+      <span class="sym">${esc(t.symbol)}</span>
+      <span class="nm">${esc(t.name)}</span>
+      <span class="use">${usage(t.id)}×</span>
+      <button class="ed" onclick="editTagForm('${t.id}')" title="Edit">✎</button>
+      <button class="rm" onclick="delTag('${t.id}')" title="Delete tag">✕</button>
+    </div>`).join('') : '<div class="tag-empty">No tags yet — create your first one.</div>') +
+    `<div class="modal-actions"><div class="spacer"></div>
+      <button class="btn" onclick="closeModal()">Close</button>
+      <button class="btn gold" onclick="newTagForm()">＋ New tag</button></div>`;
+}
+function newTagForm(){ tmEdit={id:null, name:'', symbol:'', color:PALETTE[0]}; renderTagManager(); }
+function editTagForm(id){ const t=tagById(id); if(!t) return; tmEdit={id:t.id, name:t.name, symbol:t.symbol, color:t.color}; renderTagManager(); }
+function tmPickColor(i){ if(tmEdit){ tmEdit.color=PALETTE[i]; renderTagManager(); } }
+function saveTagForm(){
+  if(!tmEdit) return;
+  const name=tmEdit.name.trim(), isNew=!tmEdit.id;
+  if(!name){ toast('Tag needs a name'); return; }
+  const symbol=(tmEdit.symbol||'').trim()||'●';
+  if(isNew) S.tags.push({id:uid(), name, symbol, color:tmEdit.color});
+  else { const t=tagById(tmEdit.id); if(t){ t.name=name; t.symbol=symbol; t.color=tmEdit.color; } }
+  save(); render(); tmEdit=null; renderTagManager(); toast(isNew?'Tag created ✓':'Tag saved ✓');
+}
+async function delTag(id){
+  const t=tagById(id); if(!t) return;
+  const ok=await askConfirm('Delete Tag', `Delete tag <b style="color:var(--text)">${esc(t.name)}</b>? It will be removed from all cards and stages.`);
+  if(!ok) return;
+  S.tags=S.tags.filter(x=>x.id!==id);
+  for(const b of S.boards) for(const L of b.lists){
+    L.tagIds=(L.tagIds||[]).filter(x=>x!==id);
+    for(const c of L.cards) c.tagIds=(c.tagIds||[]).filter(x=>x!==id);
+  }
+  save(); render(); toast('Tag deleted ✓');
+  openTagManager(); // keep managing
+}
+function openListTags(listId){
+  const L=board().lists.find(l=>l.id===listId); if(!L) return;
+  document.getElementById('modal').innerHTML=`<h2>Stage tags</h2>
+    <div style="font-size:12.5px; color:var(--muted); margin:-6px 0 12px">${esc(L.name)}</div>
+    <div class="tag-picker">${S.tags.length? S.tags.map(t=>
+      tagChip(t, (L.tagIds||[]).includes(t.id), `toggleListTag('${listId}','${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the 🏷 Tags button.</span>'}</div>
+    <div class="modal-actions"><div class="spacer"></div>
+      <button class="btn gold" onclick="closeModal()">Done</button></div>`;
+  document.getElementById('overlay').classList.add('open');
+}
+function toggleListTag(listId, tagId){
+  const L=board().lists.find(l=>l.id===listId); if(!L) return;
+  L.tagIds=L.tagIds||[];
+  L.tagIds=L.tagIds.includes(tagId)? L.tagIds.filter(x=>x!==tagId) : [...L.tagIds, tagId];
+  save(); render(); openListTags(listId);
+}
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ if(askResolve) finishAsk(null); else closeModal(); return; }
   if(!(e.ctrlKey||e.metaKey)) return;   // never intercept plain typing — only Ctrl/Cmd combos

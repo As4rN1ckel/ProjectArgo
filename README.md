@@ -36,7 +36,7 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 | **Lists / Stages** | Click-to-rename columns (e.g. Preproduction → Prototype → Production → Launch). Drag whole lists to reorder — drop on left/right half of a target for before/after placement. |
 | **Cards** | Drag & drop between lists (works into empty lists, precise drop position); click to edit title, description. |
 | **Checklists** | Per card, with live progress bar + done counter on the card. |
-| **Labels / Colors** | 8-color palette, toggleable per card. |
+| **Tags** | Named tags (emoji symbol + name + color) on cards **and stages**. 🏷 Tags button opens the manager: create/edit/delete with live usage counts; deleting strips the tag everywhere (undoable). Card editor toggles chips; card faces show up to 3 chips + "+n"; stage headers show chips with a 🏷 edit button. Seeded with 8 game-dev tags (Idea, Bug, Critical, Blocked, Risk, Ready, Polish, Later). |
 | **Roadmap view** | Toggle Board ⇄ Roadmap: stages as a journey timeline with golden progress rings. |
 | **Persistence** | Auto-saves to browser `localStorage` on every change. |
 | **Undo / Redo** | `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo — 25-step history. Deletes, moves, renames, edits and imports are undoable; live-typed description text is never snapshotted. |
@@ -56,8 +56,8 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 
 - **Single file** (`argo.html`, ~27 KB): vanilla HTML + CSS + JS. No frameworks, no build step, no runtime dependencies.
 - **Desktop wrapper:** Electron (`main.js` + `package.json`) with `argoicon.ico`; built with electron-builder (`npm run dist` for installers, `npm run dir` for a portable `dist/win-unpacked/` folder).
-- **Data model:** `boards[] → lists[] → cards[] → checklist[]`; each card has `title`, `desc`, `labels[]` (palette indices).
-- **Storage:** versioned `localStorage` — key `argo_data_v2` with a `version` field and a `migrate()` map; legacy `argo_data_v1` data is auto-migrated on first load. Saved on every mutation. Import replaces state after validation (and migrates).
+- **Data model:** `boards[] → lists[] → cards[] → checklist[]`; each card has `title`, `desc`, `tagIds[]`, `checklist[]`; lists also carry `tagIds[]`. A root-level `tags[]` library (`{id, name, symbol, color}`) is referenced by both. Legacy `labels[]` palette indices migrate to per-index colored "Label N" tags.
+- **Storage:** versioned `localStorage` — key `argo_data_v3` with a `version` field and a `migrate()` map; legacy `argo_data_v1`/`argo_data_v2` data is auto-migrated on first load. Saved on every mutation. Import replaces state after validation (and migrates).
 - Ships pre-seeded with a sample game-dev board; delete it when starting a real project.
 
 ## Roadmap (ideas)
