@@ -32,18 +32,19 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 
 | Feature | Details |
 |---|---|
-| **Boards** | Tabs in the header, one per project. Add / delete (✕ on tab, in-app confirmation modal, last board protected). |
+| **Boards** | Tabs in the header, one per project. Add (⋯ menu → New board) / delete (✕ on tab, in-app confirmation modal, last board protected). |
 | **Lists / Stages** | Click-to-rename columns (e.g. Preproduction → Prototype → Production → Launch). Drag whole lists to reorder — drop on left/right half of a target for before/after placement. |
 | **Cards** | Drag & drop between lists **and within a list** (works into empty lists, precise drop position); click to edit title, description. |
 | **Markdown-lite descriptions** | Card descriptions render a minimal markdown subset — `**bold**`, `*italic*`, `` `code` ``, “- ” bullet lists (consecutive lines group into one list), blank line = paragraph break, and bare URLs auto-link (gold, new tab). Text is HTML-escaped **before** rendering, so raw HTML like `<script>` shows as literal text and never executes. The card editor has a taller description box plus a quiet **Preview** toggle (live-rendered pane under the textarea, off by default); card faces show a 3-line clamped preview — cards without a description look exactly as before. Roadmap view is unaffected (titles only). |
 | **Checklists** | Per card, with live progress bar + done counter on the card. **Drag items to reorder** (gold outline on the target, undoable); add/toggle/delete unaffected. |
-| **Tags** | Named tags (emoji symbol + name + color) on cards **and stages**. 🏷 Tags button opens the manager: create/edit/delete with live usage counts; deleting strips the tag everywhere (undoable). Card editor toggles chips; card faces show up to 3 chips + "+n"; stage headers show chips with a 🏷 edit button. Seeded with 8 game-dev tags (Idea, Bug, Critical, Blocked, Risk, Ready, Polish, Later). |
+| **Tags** | Named tags (emoji symbol + name + color) on cards **and stages**. ⋯ menu → Tag manager opens the manager: create/edit/delete with live usage counts; deleting strips the tag everywhere (undoable). Card editor toggles chips; card faces show up to 3 chips + "+n"; stage headers show chips (the stage ⋯ menu links the tag picker). Seeded with 8 game-dev tags (Idea, Bug, Critical, Blocked, Risk, Ready, Polish, Later). |
 | **Search / Filter** | Live search box in the header (placeholder "Search… ( / )"): matches card titles, descriptions, checklist items and tag names, case-insensitive. Click tag chips in the filter row (or the 🔍 toggles in the tag manager) to filter by tag — text + tags combine (AND between filters, OR within tags). Non-matching cards hide, matches highlight in soft gold `<mark>`, lists show filtered/total counts, and a "N of M cards" counter with a Clear button appears while filtering. Drag & drop is blocked with a toast while a filter is active. | 
 | **Roadmap view** | Toggle Board ⇄ Roadmap: stages as a journey timeline with golden progress rings; honors the active filter. |
 | **Persistence** | Auto-saves to browser `localStorage` on every change. |
-| **Keyboard shortcuts** | `/` focus search · `n` new card (hovered list, else first) · `v` toggle Board/Roadmap · `←`/`→` switch board tabs · `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` undo-redo · `?` help overlay · `Esc` close modal / clear search & filters. Single-key shortcuts are inert while typing or with a modal open; the `?` header button opens the same help. |
+| **Keyboard shortcuts** | `/` focus search · `n` new card (hovered list, else first) · `v` toggle Board/Roadmap · `←`/`→` switch board tabs · `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` undo-redo · `?` help overlay · `Esc` close menu/modal / clear search & filters. Single-key shortcuts are inert while typing, with a modal or ⋯ menu open; `?` (or the ⋯ menu → Shortcuts help) opens the same help. |
 | **Undo / Redo** | `Ctrl+Z` undo, `Ctrl+Shift+Z` / `Ctrl+Y` redo — 25-step history. Deletes, moves, renames, edits and imports are undoable; live-typed description text is never snapshotted. |
-| **Backup** | Export / Import full JSON backup from the header. |
+| **Backup** | Export / Import full JSON backup from the header ⋯ menu. |
+| **⋯ menus** | Header ⋯ (far right): New board · Export · Import · Tag manager · Shortcuts help. Per-card ⋯ (revealed on hover): Delete card. Per-list ⋯: Edit stage tags · Delete list. Destructive entries are red, confirm via in-app modal, and stay undoable. Menus close on outside click, Esc, or scroll. |
 | **Custom dialogs** | All prompts & confirmations are in-app modals — no native `prompt()`/`confirm()` anywhere (Electron doesn't support `prompt()`). |
 
 ## Design
@@ -52,7 +53,7 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 - **Typography:** system font stack, letter-spaced logo.
 - **Style:** subtle 1px borders, 12px radii, minimal chrome, no clutter. Dashed borders = "add" affordances. Destructive actions use a red `.btn.danger` in modals.
 - **Icon:** `argoicon.ico` (256×256) — browser tab favicon, Electron window icon, and embedded in the built .exe.
-- **Interactions:** drag cards between lists (Y-position insertion), drag lists to reorder (X-position insertion, gold target highlight), click-to-rename list titles, full keyboard shortcuts (`?` opens the in-app help overlay listing them all), toasts for feedback. Search/filter state is transient — never persisted, and the filter bar stays hidden when unused.
+- **Interactions:** drag cards between lists (Y-position insertion), drag lists to reorder from anywhere in the list head (X-position insertion, gold target highlight), click-to-rename list titles, full keyboard shortcuts (`?` opens the in-app help overlay listing them all), toasts for feedback. Cards lift softly on hover (`0 2px 8px` shadow) and moves between slots animate with a light ~150ms FLIP (transform-only, no bounce). Search/filter state is transient — never persisted, and the filter bar stays hidden when unused.
 - **Modals:** promise-based `askText()` / `askConfirm()` reuse one overlay — Enter confirms, Esc/backdrop cancels.
 
 ## Tech
@@ -62,3 +63,11 @@ Note: the Electron app stores its data in `%APPDATA%/argo`, separate from the br
 - **Data model:** `boards[] → lists[] → cards[] → checklist[]`; each card has `title`, `desc`, `tagIds[]`, `checklist[]`; lists also carry `tagIds[]`. A root-level `tags[]` library (`{id, name, symbol, color}`) is referenced by both.
 - **Storage:** `localStorage` under one key, `argo_data_v3` — plain JSON, read as-is. Saved on every mutation. Import replaces state after validating it has a `boards` array.
 - Ships pre-seeded with a sample game-dev board (a few cards pre-tagged so search/filter has something to demonstrate); delete it when starting a real project.
+
+## Tests
+
+Plain Node, zero dependencies — each `test-*.js` boots the real `argo.html` script in a `vm` context against a minimal DOM stub and drives it directly:
+
+```bash
+node test-menus.js   # ⋯ menu open/close behavior + delete/undo flows
+```

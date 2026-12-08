@@ -53,6 +53,23 @@
     padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px;
   }
   .icon-btn:hover{color:var(--gold-soft); border-color:var(--gold)}
+  /* ---------- Pop-up menus (⋯) ---------- */
+  .menu{
+    position:fixed; z-index:60; min-width:200px; padding:5px;
+    background:var(--bg3); border:1px solid var(--line); border-radius:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.45);
+  }
+  .menu button{
+    display:flex; align-items:center; gap:9px; width:100%; text-align:left; white-space:nowrap;
+    background:none; border:none; color:var(--text); font-family:inherit; font-size:13px;
+    padding:8px 10px; border-radius:6px; cursor:pointer;
+  }
+  .menu button:hover, .menu button:focus-visible{background:var(--bg2); color:var(--gold-soft); outline:none}
+  .menu button.danger{color:#e05c5c}
+  .menu button.danger:hover, .menu button.danger:focus-visible{background:rgba(224,92,92,.1)}
+  .menu-sep{height:1px; background:var(--line); margin:4px 6px}
+  .menu .mi{width:18px; text-align:center; flex-shrink:0}
+  .menu-anchor[aria-expanded="true"]{color:var(--gold-soft); border-color:var(--gold)}
   /* ---------- Main ---------- */
   main{flex:1; overflow:auto; padding:20px}
   /* Board view */
@@ -61,23 +78,33 @@
     background:var(--bg2); border:1px solid var(--line); border-radius:var(--radius);
     width:290px; min-width:290px; display:flex; flex-direction:column; max-height:calc(100vh - 130px);
   }
-  .list.drag-over{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold)}
+  .list.drag-over{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), 0 0 16px rgba(240,180,41,.12)}
   .list.list-dragging{opacity:.45}
-  .list-head{padding:12px 14px 8px; display:flex; align-items:center; gap:8px}
-  .list-title{font-weight:600; font-size:14px; flex:1; border:none;background:none;color:var(--text);outline:none;cursor:pointer;padding:2px 4px;border-radius:5px}
+  .list-head{padding:12px 14px 8px; display:flex; align-items:center; gap:8px; cursor:grab}
+  .list-title{font-weight:700; font-size:15px; flex:1; border:none;background:none;color:var(--text);outline:none;cursor:pointer;padding:2px 4px;border-radius:5px}
   .list-title:hover{background:var(--bg3)}
-  .list-count{font-size:11px; color:var(--muted); background:var(--bg3); padding:2px 8px; border-radius:10px}
-  .list-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;opacity:.5}
-  .list-x:hover{color:#e05c5c;opacity:1}
+  .list-count{font-size:11px; color:#a9aeb9; background:var(--bg3); padding:2px 8px; border-radius:10px}
+  .list-menu-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;opacity:.45;padding:2px 6px;border-radius:6px;line-height:1}
+  .list-menu-btn:hover{opacity:1;color:var(--gold-soft);background:var(--bg3)}
   .list-progress{height:3px;background:var(--bg3);border-radius:2px;margin:0 14px 8px;overflow:hidden}
   .list-progress div{height:100%;background:var(--gold);border-radius:2px;transition:width .3s}
   .cards{flex:1; overflow-y:auto; padding:4px 10px 10px; display:flex; flex-direction:column; gap:8px}
   .card{
     background:var(--bg3); border:1px solid var(--line); border-radius:10px;
     padding:10px 12px; cursor:grab; position:relative;
+    transition:border-color .15s ease, box-shadow .15s ease;
   }
-  .card:hover{border-color:#3a3f4b}
+  .card:hover{border-color:#3a3f4b; box-shadow:0 2px 8px rgba(0,0,0,.35)}
   .card.dragging{opacity:.4}
+  .card-menu-btn{
+    position:absolute; top:6px; right:6px; width:22px; height:22px; padding:0;
+    display:flex; align-items:center; justify-content:center; line-height:1;
+    background:var(--bg2); border:1px solid var(--line); border-radius:6px;
+    color:var(--muted); font-size:12px; cursor:pointer; opacity:0;
+    transition:opacity .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .card:hover .card-menu-btn, .card-menu-btn:focus-visible{opacity:1}
+  .card-menu-btn:hover{color:var(--gold-soft); border-color:var(--gold)}
   .card-title{font-size:13.5px; line-height:1.35; word-break:break-word}
   .card-tags{display:flex; flex-wrap:wrap; gap:4px; margin-top:7px}
   .tag-chip{display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:20px; font-size:11px; border:1px solid var(--line); background:var(--bg3); color:var(--muted); white-space:nowrap}
@@ -87,8 +114,6 @@
   .card-tags .tag-chip, .list-tags .tag-chip{font-size:10px; padding:1px 7px}
   .tag-more{font-size:10px; color:var(--muted); padding:1px 7px; border:1px dashed var(--line); border-radius:20px}
   .list-tags{display:flex; flex-wrap:wrap; gap:4px; padding:0 14px 8px}
-  .tag-btn{background:none; border:none; color:var(--muted); cursor:pointer; font-size:12px; opacity:.55; padding:2px 4px}
-  .tag-btn:hover{color:var(--gold-soft); opacity:1}
   .card-meta{display:flex; gap:10px; margin-top:7px; font-size:11px; color:var(--muted); align-items:center}
   .card-check.done{color:var(--gold-soft)}
   .mini-bar{flex:1;height:3px;background:var(--bg);border-radius:2px;overflow:hidden;max-width:60px}
@@ -248,13 +273,10 @@
     <button id="btnBoard" class="active" onclick="setView('board')">▦ Board</button>
     <button id="btnRoad" onclick="setView('road')">➤ Roadmap</button>
   </div>
-  <button class="icon-btn" onclick="openHelp()" title="Keyboard shortcuts (?)">?</button>
-  <button class="icon-btn" onclick="addBoard()">＋ Board</button>
-  <button class="icon-btn" onclick="openTagManager()" title="Manage tags">🏷 Tags</button>
-  <button class="icon-btn" onclick="exportJSON()" title="Export backup">⇩ Export</button>
-  <button class="icon-btn" onclick="document.getElementById('impFile').click()" title="Import backup">⇧ Import</button>
-  <input type="file" id="impFile" accept=".json" style="display:none" onchange="importJSON(this)">
+  <button class="icon-btn menu-anchor" id="hdrMenuBtn" title="Menu" aria-label="More options" aria-haspopup="true" aria-expanded="false"
+    onclick="event.stopPropagation();toggleHdrMenu(this)">⋯</button>
 </header>
+<input type="file" id="impFile" accept=".json" style="display:none" onchange="importJSON(this)">
 
 <div class="filter-bar" id="filterBar"></div>
 
@@ -447,11 +469,38 @@ function clearFilters(){
 
 /* ---------- Rendering ---------- */
 function render(){
+  const before = view==='board' ? cardPositions() : null;   // FLIP: positions before the re-render
+  closePopMenu();                                           // ⋯ menus are transient — never outlive a render
   renderBoards();
   renderFilterBar();
   const m = document.getElementById('main');
   m.innerHTML = view==='board' ? boardView() : roadmapView();
   bindDrag();
+  flipCards(before);
+}
+
+/* ---------- Light FLIP: smooth ~150ms card moves ----------
+   Positions are captured before the re-render and replayed as a transform
+   delta afterwards — pure compositor work, no bounce, no spring. */
+function cardPositions(){
+  const m=new Map();
+  document.querySelectorAll('.card[data-card]').forEach(el=>m.set(el.dataset.card, el.getBoundingClientRect()));
+  return m;
+}
+function flipCards(before){
+  if(!before || !before.size) return;
+  document.querySelectorAll('.card[data-card]').forEach(el=>{
+    const f=before.get(el.dataset.card); if(!f) return;
+    const l=el.getBoundingClientRect();
+    const dx=f.left-l.left, dy=f.top-l.top;
+    if(!dx && !dy) return;
+    el.style.transition='none';
+    el.style.transform=`translate(${dx}px, ${dy}px)`;
+    void el.offsetWidth;                        // reflow: lock in the start position
+    el.style.transition='transform .15s ease';
+    el.style.transform='';
+    el.addEventListener('transitionend',()=>{ el.style.transition=''; },{once:true});
+  });
 }
 
 function renderBoards(){
@@ -476,6 +525,7 @@ function cardHTML(c, listId){
   const tags = (c.tagIds||[]).map(tagById).filter(Boolean);
   const hit = matchExcerpt(c);
   return `<div class="card" draggable="true" data-card="${c.id}" data-list="${listId}" onclick="openCard('${listId}','${c.id}')">
+    <button class="card-menu-btn menu-anchor" onclick="event.stopPropagation();toggleCardMenu(this,'${listId}','${c.id}')" title="Card options" aria-haspopup="true" aria-expanded="false">⋯</button>
     <div class="card-title">${hl(c.title)}</div>
     ${c.desc && c.desc.trim()? `<div class="card-desc md">${md(c.desc)}</div>`:''}
     ${hit}
@@ -497,8 +547,7 @@ function boardView(){
       <div class="list-head">
         <span class="list-title" title="Click to rename" onclick="editListTitle('${L.id}',this)">${esc(L.name)}</span>
         <span class="list-count${filtering?' hit':''}">${filtering? vis.length+'/'+L.cards.length : L.cards.length}</span>
-        <button class="tag-btn" onclick="openListTags('${L.id}')" title="Edit stage tags">🏷</button>
-        <button class="list-x" onclick="delList('${L.id}')" title="Delete list">✕</button>
+        <button class="list-menu-btn menu-anchor" onclick="event.stopPropagation();toggleListMenu(this,'${L.id}')" title="Stage options" aria-haspopup="true" aria-expanded="false">⋯</button>
       </div>
       ${ltags.length? `<div class="list-tags">${ltags.map(t=>tagChip(t,true)).join('')}</div>`:''}
       <div class="list-progress"><div style="width:${pct}%"></div></div>
@@ -564,10 +613,14 @@ function bindDrag(){
     el.addEventListener('dragend',()=>{ el.classList.remove('dragging'); dragCard=null; });
   });
 
-  // --- lists: draggable for reordering ---
+  // --- lists: draggable for reordering (the whole .list-head is the grab handle) ---
   document.querySelectorAll('.list').forEach(el=>{
+    let downOnCtl=false;   // gesture started on a button/control — not a drag
+    el.addEventListener('mousedown',e=>{ downOnCtl=!!(e.target.closest && e.target.closest('button,input,a')); });
+    el.addEventListener('mouseup',()=>{ downOnCtl=false; });
     el.addEventListener('dragstart',e=>{
       if(dragCard) return;
+      if(downOnCtl){ e.preventDefault(); return; }
       dragList=el;
       el.classList.add('list-dragging');
       e.dataTransfer.effectAllowed='move';
@@ -693,7 +746,7 @@ async function addList(){
 async function delList(id){
   const ok=await askConfirm('Delete List', 'Delete this list and all its cards? You can undo this with Ctrl+Z.');
   if(!ok) return;
-  const b=board(); b.lists=b.lists.filter(l=>l.id!==id); save(); render();
+  const b=board(); b.lists=b.lists.filter(l=>l.id!==id); save(); render(); toast('List deleted');
 }
 function renameList(id,v){ const l=board().lists.find(x=>x.id===id); l.name=v; save(); }
 function editListTitle(id, span){
@@ -730,7 +783,7 @@ function openCard(listId, cardId){
     <div class="md-hint">Markdown-lite: **bold** · *italic* · \`code\` · “- ” bullets · blank line = new paragraph · bare URLs auto-link</div>
     <label>Tags</label>
     <div class="tag-picker">${S.tags.length? S.tags.map(t=>
-      tagChip(t, (c.tagIds||[]).includes(t.id), `toggleTag('${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the 🏷 Tags button.</span>'}</div>
+      tagChip(t, (c.tagIds||[]).includes(t.id), `toggleTag('${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the ⋯ menu → Tag manager.</span>'}</div>
     <label>Checklist</label>
     <div id="mChecks">${c.checklist.map((it,i)=>
       `<div class="check-item ${it.d?'done':''}" draggable="true" title="Drag to reorder"
@@ -810,13 +863,19 @@ function saveCard(){
   c.desc=document.getElementById('mDesc').value;
   save(); closeModal(); render(); toast('Saved ✓');
 }
+async function deleteCardById(listId, cardId){
+  const l=board().lists.find(x=>x.id===listId); if(!l) return false;
+  const c=l.cards.find(x=>x.id===cardId); if(!c) return false;
+  const ok=await askConfirm('Delete Card', `Delete <b style="color:var(--text)">${esc(c.title)}</b> and its checklist? You can undo this with Ctrl+Z.`);
+  if(!ok) return false;
+  l.cards=l.cards.filter(x=>x.id!==cardId);
+  save(); render(); toast('Card deleted');
+  return true;
+}
 async function delCard(){
   const listId=cur.listId, cardId=cur.cardId; // capture before await: finishAsk -> closeModal() nulls `cur`
-  const ok=await askConfirm('Delete Card', 'Delete this card and its checklist? You can undo this with Ctrl+Z.');
-  if(!ok) return;
-  const l=board().lists.find(x=>x.id===listId);
-  l.cards=l.cards.filter(c=>c.id!==cardId);
-  save(); closeModal(); render();
+  const done=await deleteCardById(listId, cardId);
+  if(done) closeModal();
 }
 function closeModal(){ document.getElementById('overlay').classList.remove('open'); cur=null; tmEdit=null; tmOpen=false; }
 
@@ -892,7 +951,7 @@ function openListTags(listId){
   document.getElementById('modal').innerHTML=`<h2>Stage tags</h2>
     <div style="font-size:12.5px; color:var(--muted); margin:-6px 0 12px">${esc(L.name)}</div>
     <div class="tag-picker">${S.tags.length? S.tags.map(t=>
-      tagChip(t, (L.tagIds||[]).includes(t.id), `toggleListTag('${listId}','${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the 🏷 Tags button.</span>'}</div>
+      tagChip(t, (L.tagIds||[]).includes(t.id), `toggleListTag('${listId}','${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the ⋯ menu → Tag manager.</span>'}</div>
     <div class="modal-actions"><div class="spacer"></div>
       <button class="btn gold" onclick="closeModal()">Done</button></div>`;
   document.getElementById('overlay').classList.add('open');
@@ -934,6 +993,7 @@ function openHelp(){
 }
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
+    if(popMenu){ closePopMenu(); return; }
     if(askResolve) finishAsk(null);
     else if(document.getElementById('overlay').classList.contains('open')) closeModal();
     else if(filterActive()) clearFilters();   // no modal: Esc also clears search/tag filters
@@ -946,7 +1006,7 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(e.altKey) return;                       // AltGr etc. — leave alone
-  if(typingNow()||document.getElementById('overlay').classList.contains('open')) return;
+  if(typingNow()||document.getElementById('overlay').classList.contains('open')||popMenu) return;
   if(e.key==='/'){
     e.preventDefault();
     const sb=document.getElementById('searchBox');
@@ -962,6 +1022,64 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='ArrowRight'){ e.preventDefault(); switchBoard(1); }
   else if(e.key==='?'){ e.preventDefault(); openHelp(); }
 });
+
+/* ---------- Pop-up ⋯ menus (header / card / list) ----------
+   One floating menu for all three: built from an items array, positioned
+   next to its anchor, closed by outside click, Esc, scroll, or item choice.
+   Anchors carry .menu-anchor so the outside-click guard ignores their clicks. */
+let popMenu=null, popAnchor=null;
+function openPopMenu(anchor, items){
+  closePopMenu();
+  const m=document.createElement('div');
+  m.className='menu'; m.setAttribute('role','menu');
+  m.innerHTML=items.map((it,i)=> it.sep ? '<div class="menu-sep"></div>'
+    : `<button role="menuitem" class="${it.danger?'danger':''}" data-mi="${i}">${it.icon?`<span class="mi">${esc(it.icon)}</span>`:''}<span>${esc(it.label)}</span></button>`).join('');
+  document.body.appendChild(m);
+  const r=anchor.getBoundingClientRect(), mw=m.offsetWidth||200, mh=m.offsetHeight||0;
+  m.style.left=Math.max(8, Math.min(r.right-mw, innerWidth-mw-8))+'px';
+  let top=r.bottom+6;                                   // flip above the anchor if it would overflow
+  if(top+mh>innerHeight-8) top=Math.max(8, r.top-mh-6);
+  m.style.top=top+'px';
+  m.onclick=e=>{
+    const b=e.target.closest('button[data-mi]'); if(!b) return;
+    const it=items[+b.dataset.mi];
+    closePopMenu();
+    if(it && it.fn) it.fn();
+  };
+  popMenu=m; popAnchor=anchor;
+  anchor.setAttribute('aria-expanded','true');
+  const first=m.querySelector('button'); if(first) first.focus();   // keyboard: Tab/Esc work out of the box
+  return m;
+}
+function closePopMenu(){
+  if(!popMenu) return;
+  popMenu.remove(); popMenu=null;
+  if(popAnchor){ popAnchor.setAttribute('aria-expanded','false'); popAnchor=null; }
+}
+function togglePopMenu(anchor, items){ if(popAnchor===anchor) closePopMenu(); else openPopMenu(anchor, items); }
+
+function toggleHdrMenu(a){ togglePopMenu(a,[
+  {icon:'＋', label:'New board',     fn:addBoard},
+  {sep:true},
+  {icon:'⇩', label:'Export backup',  fn:exportJSON},
+  {icon:'⇧', label:'Import backup',  fn:()=>document.getElementById('impFile').click()},
+  {icon:'🏷', label:'Tag manager',   fn:openTagManager},
+  {sep:true},
+  {icon:'⌨', label:'Shortcuts help', fn:openHelp}
+]); }
+function toggleCardMenu(a, listId, cardId){ togglePopMenu(a,[
+  {icon:'🗑', label:'Delete card', danger:true, fn:()=>deleteCardById(listId,cardId)}
+]); }
+function toggleListMenu(a, listId){ togglePopMenu(a,[
+  {icon:'🏷', label:'Edit stage tags', fn:()=>openListTags(listId)},
+  {sep:true},
+  {icon:'🗑', label:'Delete list', danger:true, fn:()=>delList(listId)}
+]); }
+
+document.addEventListener('click', e=>{
+  if(popMenu && !popMenu.contains(e.target) && !(e.target.closest && e.target.closest('.menu-anchor'))) closePopMenu();
+});
+document.addEventListener('scroll', ()=>closePopMenu(), true);
 
 /* ---------- Import / Export ---------- */
 function exportJSON(){
