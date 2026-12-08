@@ -53,6 +53,15 @@
     padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px;
   }
   .icon-btn:hover{color:var(--gold-soft); border-color:var(--gold)}
+  /* ---------- Workspace switcher (project dropdown) ---------- */
+  .ws-btn{
+    display:flex; align-items:center; gap:7px; max-width:210px;
+    background:var(--bg3); border:1px solid var(--line); color:var(--text);
+    padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; font-family:inherit;
+  }
+  .ws-btn:hover{color:var(--gold-soft); border-color:var(--gold)}
+  .ws-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .ws-caret{color:var(--muted); font-size:10px; flex-shrink:0}
   /* ---------- Pop-up menus (⋯) ---------- */
   .menu{
     position:fixed; z-index:60; min-width:200px; padding:5px;
@@ -68,6 +77,8 @@
   .menu button.danger{color:#e05c5c}
   .menu button.danger:hover, .menu button.danger:focus-visible{background:rgba(224,92,92,.1)}
   .menu-sep{height:1px; background:var(--line); margin:4px 6px}
+  .menu button.ws-active{color:var(--gold-soft)}
+  .menu button.ws-active .mi{color:var(--gold)}
   .menu .mi{width:18px; text-align:center; flex-shrink:0}
   .menu-anchor[aria-expanded="true"]{color:var(--gold-soft); border-color:var(--gold)}
   /* ---------- Main ---------- */
@@ -195,6 +206,20 @@
   .btn.gold{background:var(--gold); color:#14120a; border-color:var(--gold); font-weight:600}
   .btn.danger{color:#e05c5c}
   .btn.danger:hover{border-color:#e05c5c}
+  .btn.dim{opacity:.45}
+  .btn.dim:hover{border-color:var(--line)}
+  /* New Project dialog — radio-style option cards */
+  .np-cards{display:flex; flex-direction:column; gap:10px; margin-top:14px}
+  .np-card{
+    display:flex; align-items:flex-start; gap:12px; padding:13px 14px; cursor:pointer;
+    background:var(--bg3); border:1.5px solid var(--line); border-radius:10px;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .np-card:hover{border-color:#3a3f4b}
+  .np-card.sel{border-color:var(--gold); background:rgba(240,180,41,.06); box-shadow:0 0 0 1px var(--gold)}
+  .np-mark{width:22px; flex-shrink:0; text-align:center; font-size:18px; line-height:1.3; color:var(--gold)}
+  .np-title{font-size:14px; font-weight:700}
+  .np-desc{font-size:12px; color:var(--muted); line-height:1.5; margin-top:3px}
   ::-webkit-scrollbar{width:9px;height:9px}
   ::-webkit-scrollbar-thumb{background:#2a2e37;border-radius:5px}
   ::-webkit-scrollbar-track{background:transparent}
@@ -262,6 +287,8 @@
       <div class="logo-sub">golden fleece roadmap</div>
     </div>
   </div>
+  <button class="ws-btn menu-anchor" id="wsBtn" title="Switch project" aria-haspopup="true" aria-expanded="false"
+    onclick="event.stopPropagation();toggleWsMenu(this)"></button>
   <div class="boards" id="boards"></div>
   <div class="search-wrap">
     <input type="text" id="searchBox" placeholder="Search… ( / )" autocomplete="off" spellcheck="false"
@@ -293,9 +320,10 @@
 // tag colors for the tag library (first 8 = original palette)
 const PALETTE = ['#f0b429','#e05c5c','#5c9ce0','#5cb85c','#a06ee0','#e07fb0','#4ecdc4','#e0964e',
                  '#d9cf4e','#9ad94e','#4ec9d9','#6e6ee0','#d94ed9','#8b8f9a'];
-const LS_KEY = 'argo_data_v3';   // the one storage key (prototype: plain JSON, as-is)
+const LS_KEY = 'argo_data_v4';    // the one storage key (prototype: plain JSON, as-is)
+const LS_KEY_V3 = 'argo_data_v3'; // legacy key — never loaded, only checked for the fresh-start toast
 
-/* Default game-dev tag library — user-editable via the Tags manager */
+/* Default game-dev tag library — per project, user-editable via the Tags manager */
 function defaultTags(){
   return [
     {id:uid(), name:'Idea',     symbol:'💡', color:'#f0b429'},
@@ -309,8 +337,44 @@ function defaultTags(){
   ];
 }
 
-function load(){ // read the one storage key; null if absent, corrupt, or shapeless
-  try{ const d=JSON.parse(localStorage.getItem(LS_KEY)); return (d && Array.isArray(d.boards)) ? d : null; }catch(e){ return null; }
+/* ---------- v4 data model: workspaces (projects) → boards → lists → cards ----------
+   S = { version:4, workspaces:[{ id, name, tags:[{id,name,symbol,color}], active:<boardId>, boards:[…] }],
+         activeWorkspace:<wsId> }
+   Every workspace is fully self-contained (own boards AND own tag library). v3 data is
+   never migrated: a format bump means a clean start, announced by a toast (see load()). */
+
+function wsOK(w){ // shape check — shared by load() and Import validation
+  return !!w && typeof w.id==='string' && typeof w.name==='string'
+    && Array.isArray(w.tags) && Array.isArray(w.boards) && w.boards.length>0
+    && w.boards.every(b=>b && Array.isArray(b.lists) && b.lists.every(L=>L && Array.isArray(L.cards)));
+}
+function stateOK(d){
+  return !!d && d.version===4 && Array.isArray(d.workspaces) && d.workspaces.length>0
+    && d.workspaces.every(wsOK);
+}
+function normalizeBoard(b){ // fill optional fields so render/dnd never trip on missing arrays
+  (b.lists||[]).forEach(L=>{
+    L.tagIds=L.tagIds||[];
+    (L.cards||[]).forEach(c=>{ c.tagIds=c.tagIds||[]; c.checklist=c.checklist||[]; });
+  });
+  return b;
+}
+function normalizeState(d){ // repair pointers + fill defaults; run once after load/import
+  d.version=4;
+  if(!d.workspaces.some(w=>w.id===d.activeWorkspace)) d.activeWorkspace=d.workspaces[0].id;
+  for(const w of d.workspaces){
+    if(!w.boards.some(b=>b.id===w.active)) w.active=w.boards[0].id;
+    w.boards.forEach(normalizeBoard);
+  }
+  return d;
+}
+
+function load(){ // v4 state or null (absent / corrupt / legacy). Legacy v3 is never migrated.
+  let d=null;
+  try{ d=JSON.parse(localStorage.getItem(LS_KEY)); }catch(e){}
+  if(stateOK(d)) return normalizeState(d);
+  if(localStorage.getItem(LS_KEY_V3)) toast('Data format updated — starting fresh');
+  return null;
 }
 
 let S = load() || seed();
@@ -360,10 +424,14 @@ function afterRestore(){
 
 function uid(){ return Math.random().toString(36).slice(2,10); }
 
-function seed(){
-  const tags = defaultTags();
-  const T = name => tags.find(t=>t.name===name).id; // a few demo tags so search/filter has something to chew on
-  const b = {id:uid(), name:'My Game', lists:[
+function newWorkspace(name){
+  return {id:uid(), name, tags:defaultTags(), active:'', boards:[]};
+}
+
+/* The classic starter board that ships with the app (fresh start / first run) */
+function seedBoard(tags){
+  const T = name => (tags.find(t=>t.name===name)||{}).id || ''; // a few demo tags so search/filter has something to chew on
+  return {id:uid(), name:'My Game', lists:[
     {id:uid(), name:'Preproduction', tagIds:[], cards:[
       {id:uid(), title:'Define core game loop', desc:'One sentence: what does the player DO every 30 seconds?', tagIds:[T('Idea')], checklist:[{t:'Genre chosen',d:true},{t:'Core loop documented',d:false}]},
       {id:uid(), title:'Pick engine & tools', desc:'Godot vs Unity vs GameMaker. Consider scope honesty.', tagIds:[], checklist:[]}
@@ -380,10 +448,92 @@ function seed(){
       {id:uid(), title:'Itch.io page live', desc:'', tagIds:[], checklist:[]}
     ]}
   ]};
-  return {tags, boards:[b], active:b.id};
 }
 
-function board(){ return S.boards.find(b=>b.id===S.active); }
+/* New Project → Example: a realistic, disposable mini game-dev flow that
+   demonstrates tags, partial checklists and markdown-lite descriptions at a glance. */
+function exampleBoard(tags){
+  const T = name => (tags.find(t=>t.name===name)||{}).id || '';
+  return {id:uid(), name:'Example Board', lists:[
+    {id:uid(), name:'Planned', tagIds:[], cards:[
+      {id:uid(), title:'Welcome to ARGO — delete me',
+       desc:'**Welcome aboard, captain!** This whole project is a ready-made demo — poke around, then start your own via ＋ New Project (nothing gets overwritten).\n\n- Toggle Board ⇄ Roadmap with `V`\n- Descriptions support **bold**, *italic*, `code` and "- " bullets',
+       tagIds:[], checklist:[
+         {t:'Click a list title to rename it', d:true},
+         {t:'Add a card with ＋ Add card', d:false},
+         {t:'Open a card and try tags & checklists', d:false},
+         {t:'Drag cards between lists', d:false},
+         {t:'Export a backup from the ⋯ menu', d:false}
+       ]},
+      {id:uid(), title:'Sketch the core loop',
+       desc:'What does the player do every **30 seconds**? Write it down:\n\n- Move & aim\n- Encounter or puzzle\n- Spend / upgrade\n\nReference: https://example.com/core-loops',
+       tagIds:[T('Idea')], checklist:[]}
+    ]},
+    {id:uid(), name:'To Do', tagIds:[], cards:[
+      {id:uid(), title:'Set up repo & CI',
+       desc:'Godot 4 project, `gdformat` check in CI. Setup guide: https://example.com/ci-guide',
+       tagIds:[T('Ready')], checklist:[
+         {t:'Repo created', d:true},
+         {t:'CI pipeline green', d:false},
+         {t:'Branch protection on', d:false}
+       ]},
+      {id:uid(), title:'Write the GDD one-pager',
+       desc:'**Scope honesty** beats ambition. One page:\n\n- Core loop & hook\n- Player fantasy\n- Key references',
+       tagIds:[T('Idea'),T('Polish')], checklist:[]}
+    ]},
+    {id:uid(), name:'In Progress', tagIds:[], cards:[
+      {id:uid(), title:'Player movement prototype',
+       desc:'Greybox level in `level_01.tscn`. Feel is **close** — the jump is still *floaty*.',
+       tagIds:[], checklist:[
+         {t:'Player moves', d:true},
+         {t:'Input responds', d:true},
+         {t:'Camera follow', d:false},
+         {t:'Gamepad support', d:false}
+       ]},
+      {id:uid(), title:'Fix: enemies spawn inside walls',
+       desc:'Spawn test fails after `navmesh` rebuild — nav queries return the wall origin. See issue #42.',
+       tagIds:[T('Bug'),T('Critical')], checklist:[]}
+    ]},
+    {id:uid(), name:'Review', tagIds:[], cards:[
+      {id:uid(), title:'Art style pass — characters',
+       desc:'Compare against moodboard **v2**: `docs/art/moodboard.png`.',
+       tagIds:[T('Polish')], checklist:[
+         {t:'Palette locked', d:true},
+         {t:'Sheet reviewed', d:true}
+       ]}
+    ]},
+    {id:uid(), name:'Complete', tagIds:[], cards:[
+      {id:uid(), title:'Pick engine & tools',
+       desc:'Chose **Godot 4** — the *decision log* lives in `docs/decisions.md`.',
+       tagIds:[], checklist:[
+         {t:'Engine chosen', d:true},
+         {t:'Team onboard', d:true}
+       ]}
+    ]}
+  ]};
+}
+
+function makeExampleWorkspace(name){
+  const w=newWorkspace(name); const b=exampleBoard(w.tags);
+  w.boards=[b]; w.active=b.id; return w;
+}
+function makeEmptyWorkspace(name){
+  const w=newWorkspace(name);
+  const b={id:uid(), name:'My Board', lists:[{id:uid(), name:'Stage 1', tagIds:[], cards:[]}]};
+  w.boards=[b]; w.active=b.id; return w;
+}
+
+/* Fresh start: one default workspace with the classic starter board */
+function seed(){
+  const w=newWorkspace('My Project');
+  const b=seedBoard(w.tags);
+  w.boards=[b]; w.active=b.id;
+  return {version:4, workspaces:[w], activeWorkspace:w.id};
+}
+
+/* Everything below resolves through the ACTIVE workspace */
+function ws(){ return S.workspaces.find(w=>w.id===S.activeWorkspace) || S.workspaces[0]; }
+function board(){ const w=ws(); return w.boards.find(b=>b.id===w.active) || w.boards[0]; }
 
 /* ---------- Search / filter ---------- */
 function qNorm(){ return searchQ.trim().toLowerCase(); }
@@ -440,7 +590,7 @@ function filterBarTags(){
     for(const c of L.cards) (c.tagIds||[]).forEach(i=>ids.add(i));
   }
   filterTagIds.forEach(i=>ids.add(i));
-  return S.tags.filter(t=>ids.has(t.id));
+  return ws().tags.filter(t=>ids.has(t.id));
 }
 function renderFilterBar(){
   const bar=document.getElementById('filterBar'); if(!bar) return;
@@ -471,6 +621,7 @@ function clearFilters(){
 function render(){
   const before = view==='board' ? cardPositions() : null;   // FLIP: positions before the re-render
   closePopMenu();                                           // ⋯ menus are transient — never outlive a render
+  renderWsBtn();
   renderBoards();
   renderFilterBar();
   const m = document.getElementById('main');
@@ -503,20 +654,113 @@ function flipCards(before){
   });
 }
 
-function renderBoards(){
-  document.getElementById('boards').innerHTML = S.boards.map(b=>
-    `<div class="board-tab ${b.id===S.active?'active':''}" onclick="S.active='${b.id}';save();render()">${esc(b.name)}<span class="tab-x" onclick="event.stopPropagation();delBoard('${b.id}')" title="Delete board">✕</span></div>`
-  ).join('');
+function renderWsBtn(){
+  const b=document.getElementById('wsBtn');
+  if(b) b.innerHTML=`<span class="ws-name">${esc(ws().name)}</span><span class="ws-caret">▾</span>`;
 }
 
+function renderBoards(){
+  const w=ws();
+  document.getElementById('boards').innerHTML = w.boards.map(b=>
+    `<div class="board-tab ${b.id===w.active?'active':''}" onclick="setBoard('${b.id}')">${esc(b.name)}<span class="tab-x" onclick="event.stopPropagation();delBoard('${b.id}')" title="Delete board">✕</span></div>`
+  ).join('');
+}
+function setBoard(id){ ws().active=id; save(); render(); }
+
 async function delBoard(id){
-  if(S.boards.length===1){ toast('Keep at least one board'); return; }
-  const b=S.boards.find(x=>x.id===id);
+  const w=ws();
+  if(w.boards.length===1){ toast('Keep at least one board'); return; }
+  const b=w.boards.find(x=>x.id===id);
   const ok=await askConfirm('Delete Board', `Delete <b style="color:var(--text)">${esc(b.name)}</b> and all its lists &amp; cards? You can undo this with Ctrl+Z.`);
   if(!ok) return;
-  S.boards=S.boards.filter(x=>x.id!==id);
-  if(S.active===id) S.active=S.boards[0].id;
+  w.boards=w.boards.filter(x=>x.id!==id);
+  if(w.active===id) w.active=w.boards[0].id;
   save(); render(); toast('Board deleted');
+}
+
+/* ---------- Workspaces (projects): switcher, create, delete ----------
+   Workspaces sit ABOVE boards: each project owns its boards AND its tag library.
+   Switching is navigation — it re-renders and persists, but never touches the
+   undo stack (no new entry, redo history intact). */
+function resetViewFilters(){ // tag ids from another project mean nothing here
+  searchQ=''; filterTagIds=[];
+  const sb=document.getElementById('searchBox'); if(sb) sb.value='';
+}
+function toggleWsMenu(a){
+  const items=S.workspaces.map(w=>({
+    icon:w.id===S.activeWorkspace?'✓':' ', label:w.name,
+    active:w.id===S.activeWorkspace,
+    fn:()=>switchWorkspace(w.id)
+  }));
+  items.push({sep:true});
+  items.push({icon:'＋', label:'New Project…',    fn:openNewProjectDialog});
+  items.push({icon:'🗑', label:'Delete Project…', danger:true, fn:()=>delWorkspace(S.activeWorkspace)});
+  togglePopMenu(a, items);
+}
+function switchWorkspace(id){
+  if(S.activeWorkspace===id) return;
+  S.activeWorkspace=id;
+  resetViewFilters();
+  saveQuiet();                 // persist; undo stack deliberately untouched
+  render();
+}
+async function delWorkspace(id){
+  if(S.workspaces.length<=1){ toast('Keep at least one project'); return; }
+  const w=S.workspaces.find(x=>x.id===id); if(!w) return;
+  const ok=await askConfirm('Delete Project', `Delete <b style="color:var(--text)">${esc(w.name)}</b> and all its boards, lists &amp; cards? You can undo this with Ctrl+Z.`);
+  if(!ok) return;
+  S.workspaces=S.workspaces.filter(x=>x.id!==id);
+  if(S.activeWorkspace===id) S.activeWorkspace=S.workspaces[0].id;
+  resetViewFilters();
+  save(); render(); toast('Project deleted');
+}
+
+/* ---------- New Project dialog (Example / Empty) ----------
+   Radio-style option cards (gold border on selection) -> name prompt -> create.
+   Copy makes clear a new project never destroys the current one. */
+let npChoice=null; // null | 'example' | 'empty' — transient dialog state
+function openNewProjectDialog(){
+  npChoice=null;
+  renderNewProject();
+  document.getElementById('overlay').classList.add('open');
+}
+function renderNewProject(){
+  const card=(kind, mark, title, desc)=>`
+    <div class="np-card${npChoice===kind?' sel':''}" role="radio" aria-checked="${npChoice===kind}" tabindex="0"
+      onclick="npPick('${kind}')" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();npPick('${kind}')}">
+      <div class="np-mark">${mark}</div>
+      <div><div class="np-title">${title}</div><div class="np-desc">${desc}</div></div>
+    </div>`;
+  document.getElementById('modal').innerHTML=`
+    <h2>New Project</h2>
+    <p style="font-size:13px;color:var(--muted);line-height:1.5">Start a new project <b style="color:var(--text)">alongside</b>
+      your existing ones — switch between them anytime from the project menu next to the logo.
+      <b style="color:var(--text)">Nothing is overwritten or deleted.</b></p>
+    <div class="np-cards" role="radiogroup" aria-label="Project type">
+      ${card('example','◆','Example Project','A ready-made demo — a realistic game-dev flow with tags, checklists and markdown to play with. Disposable: delete it whenever you like.')}
+      ${card('empty','○','Empty Project','A blank workspace with one empty board and a fresh tag library. All yours.')}
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="npCancel()">Cancel</button>
+      <div class="spacer"></div>
+      <button class="btn gold${npChoice?'':' dim'}" onclick="npCreate()">Create Project</button>
+    </div>`;
+}
+function npPick(kind){ npChoice=kind; renderNewProject(); }
+function npCancel(){ npChoice=null; closeModal(); }
+async function npCreate(){
+  if(!npChoice){ toast('Pick Example or Empty first'); return; }
+  const kind=npChoice; npChoice=null;
+  closeModal();
+  const name=await askText('Project name','Leave empty for “Untitled Project”');
+  if(name===null) return;                 // cancelled — nothing created
+  const w = kind==='example' ? makeExampleWorkspace(name||'Untitled Project')
+                             : makeEmptyWorkspace(name||'Untitled Project');
+  S.workspaces.push(w);
+  S.activeWorkspace=w.id;
+  resetViewFilters();
+  save(); render();
+  toast('Project created ✓');
 }
 
 function cardHTML(c, listId){
@@ -688,6 +932,10 @@ function bindDrag(){
 /* ---------- Actions ---------- */
 /* In-app text prompt (Electron has no window.prompt) */
 let askResolve=null;
+/* OK/Enter resolve with the trimmed text ('' when empty — callers that treat a
+   falsy answer as "cancel" are unaffected); Cancel/Esc/backdrop resolve null.
+   The New Project flow relies on the '' vs null distinction (empty name =
+   "Untitled Project", cancel = abort). */
 function askText(title, placeholder){
   return new Promise(res=>{
     askResolve=res;
@@ -697,13 +945,13 @@ function askText(title, placeholder){
       <div class="modal-actions">
         <div class="spacer"></div>
         <button class="btn" onclick="finishAsk(null)">Cancel</button>
-        <button class="btn gold" onclick="finishAsk(document.getElementById('askInput').value.trim()||null)">OK</button>
+        <button class="btn gold" onclick="finishAsk(document.getElementById('askInput').value.trim())">OK</button>
       </div>`;
     document.getElementById('overlay').classList.add('open');
     const inp=document.getElementById('askInput');
     inp.focus();
     inp.addEventListener('keydown',e=>{
-      if(e.key==='Enter') finishAsk(inp.value.trim()||null);
+      if(e.key==='Enter') finishAsk(inp.value.trim());
     });
   });
 }
@@ -736,8 +984,8 @@ function askConfirm(title, msg, okLabel){
 async function addBoard(){
   const n=await askText('New Board','e.g. My Game');
   if(!n) return;
-  const b={id:uid(), name:n, lists:[{id:uid(),name:'Stage 1',cards:[]}]};
-  S.boards.push(b); S.active=b.id; save(); render();
+  const b={id:uid(), name:n, lists:[{id:uid(),name:'Stage 1',tagIds:[],cards:[]}]};
+  ws().boards.push(b); ws().active=b.id; save(); render();
 }
 async function addList(){
   const n=await askText('New Stage','e.g. Prototype'); if(!n) return;
@@ -782,7 +1030,7 @@ function openCard(listId, cardId){
     <div class="md md-prev" id="mPrev" style="display:${mdPrevOn?'block':'none'}">${md(c.desc)||'<span style="color:var(--muted)">Nothing to preview yet…</span>'}</div>
     <div class="md-hint">Markdown-lite: **bold** · *italic* · \`code\` · “- ” bullets · blank line = new paragraph · bare URLs auto-link</div>
     <label>Tags</label>
-    <div class="tag-picker">${S.tags.length? S.tags.map(t=>
+    <div class="tag-picker">${ws().tags.length? ws().tags.map(t=>
       tagChip(t, (c.tagIds||[]).includes(t.id), `toggleTag('${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the ⋯ menu → Tag manager.</span>'}</div>
     <label>Checklist</label>
     <div id="mChecks">${c.checklist.map((it,i)=>
@@ -881,7 +1129,7 @@ function closeModal(){ document.getElementById('overlay').classList.remove('open
 
 /* ---------- Tag manager & stage tag picker ---------- */
 let tmEdit=null; // null = list view; {id,name,symbol,color} = create/edit form
-function tagById(id){ return S.tags.find(t=>t.id===id); }
+function tagById(id){ return ws().tags.find(t=>t.id===id); }
 function tagChip(t, on, onclick){
   return `<span class="tag-chip${on?' on':''}"${onclick?` onclick="${onclick}"`:''}${on?` style="background:${t.color}26; border-color:${t.color}"`:''} title="${esc(t.name)}"><span style="color:${t.color}">${esc(t.symbol)}</span>${hl(t.name)}</span>`;
 }
@@ -904,10 +1152,10 @@ function renderTagManager(){
         <button class="btn gold" onclick="saveTagForm()">${tmEdit.id?'Save':'Create'}</button></div>`;
     return;
   }
-  const usage=id=>{ let n=0; for(const b of S.boards) for(const L of b.lists){
+  const usage=id=>{ let n=0; for(const b of ws().boards) for(const L of b.lists){
     if((L.tagIds||[]).includes(id)) n++;
     for(const c of L.cards) if((c.tagIds||[]).includes(id)) n++; } return n; };
-  m.innerHTML=`<h2>Tags</h2>` + (S.tags.length? S.tags.map(t=>`
+  m.innerHTML=`<h2>Tags</h2>` + (ws().tags.length? ws().tags.map(t=>`
     <div class="tag-row">
       <span class="dot" style="background:${t.color}"></span>
       <span class="sym">${esc(t.symbol)}</span>
@@ -929,7 +1177,7 @@ function saveTagForm(){
   const name=tmEdit.name.trim(), isNew=!tmEdit.id;
   if(!name){ toast('Tag needs a name'); return; }
   const symbol=(tmEdit.symbol||'').trim()||'●';
-  if(isNew) S.tags.push({id:uid(), name, symbol, color:tmEdit.color});
+  if(isNew) ws().tags.push({id:uid(), name, symbol, color:tmEdit.color});
   else { const t=tagById(tmEdit.id); if(t){ t.name=name; t.symbol=symbol; t.color=tmEdit.color; } }
   save(); render(); tmEdit=null; renderTagManager(); toast(isNew?'Tag created ✓':'Tag saved ✓');
 }
@@ -937,9 +1185,9 @@ async function delTag(id){
   const t=tagById(id); if(!t) return;
   const ok=await askConfirm('Delete Tag', `Delete tag <b style="color:var(--text)">${esc(t.name)}</b>? It will be removed from all cards and stages.`);
   if(!ok) return;
-  S.tags=S.tags.filter(x=>x.id!==id);
+  ws().tags=ws().tags.filter(x=>x.id!==id);
   filterTagIds=filterTagIds.filter(x=>x!==id); // don't keep filtering by a deleted tag
-  for(const b of S.boards) for(const L of b.lists){
+  for(const b of ws().boards) for(const L of b.lists){
     L.tagIds=(L.tagIds||[]).filter(x=>x!==id);
     for(const c of L.cards) c.tagIds=(c.tagIds||[]).filter(x=>x!==id);
   }
@@ -950,7 +1198,7 @@ function openListTags(listId){
   const L=board().lists.find(l=>l.id===listId); if(!L) return;
   document.getElementById('modal').innerHTML=`<h2>Stage tags</h2>
     <div style="font-size:12.5px; color:var(--muted); margin:-6px 0 12px">${esc(L.name)}</div>
-    <div class="tag-picker">${S.tags.length? S.tags.map(t=>
+    <div class="tag-picker">${ws().tags.length? ws().tags.map(t=>
       tagChip(t, (L.tagIds||[]).includes(t.id), `toggleListTag('${listId}','${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the ⋯ menu → Tag manager.</span>'}</div>
     <div class="modal-actions"><div class="spacer"></div>
       <button class="btn gold" onclick="closeModal()">Done</button></div>`;
@@ -970,9 +1218,10 @@ function typingNow(){
   return tag==='input'||tag==='textarea'||t.isContentEditable;
 }
 function switchBoard(dir){
-  if(S.boards.length<2) return;
-  const i=S.boards.findIndex(b=>b.id===S.active);
-  S.active=S.boards[(i+dir+S.boards.length)%S.boards.length].id;
+  const bs=ws().boards;
+  if(bs.length<2) return;
+  const i=bs.findIndex(b=>b.id===ws().active);
+  ws().active=bs[(i+dir+bs.length)%bs.length].id;
   save(); render();
 }
 function openHelp(){
@@ -1033,7 +1282,7 @@ function openPopMenu(anchor, items){
   const m=document.createElement('div');
   m.className='menu'; m.setAttribute('role','menu');
   m.innerHTML=items.map((it,i)=> it.sep ? '<div class="menu-sep"></div>'
-    : `<button role="menuitem" class="${it.danger?'danger':''}" data-mi="${i}">${it.icon?`<span class="mi">${esc(it.icon)}</span>`:''}<span>${esc(it.label)}</span></button>`).join('');
+    : `<button role="menuitem" class="${it.danger?'danger':''}${it.active?' ws-active':''}" data-mi="${i}">${it.icon?`<span class="mi">${esc(it.icon)}</span>`:''}<span>${esc(it.label)}</span></button>`).join('');
   document.body.appendChild(m);
   const r=anchor.getBoundingClientRect(), mw=m.offsetWidth||200, mh=m.offsetHeight||0;
   m.style.left=Math.max(8, Math.min(r.right-mw, innerWidth-mw-8))+'px';
@@ -1059,10 +1308,11 @@ function closePopMenu(){
 function togglePopMenu(anchor, items){ if(popAnchor===anchor) closePopMenu(); else openPopMenu(anchor, items); }
 
 function toggleHdrMenu(a){ togglePopMenu(a,[
-  {icon:'＋', label:'New board',     fn:addBoard},
+  {icon:'＋', label:'New Project…',  fn:openNewProjectDialog},
+  {icon:'⇧', label:'Import…',        fn:()=>document.getElementById('impFile').click()},
+  {icon:'⇩', label:'Export…',        fn:exportJSON},
   {sep:true},
-  {icon:'⇩', label:'Export backup',  fn:exportJSON},
-  {icon:'⇧', label:'Import backup',  fn:()=>document.getElementById('impFile').click()},
+  {icon:'＋', label:'New board',     fn:addBoard},
   {icon:'🏷', label:'Tag manager',   fn:openTagManager},
   {sep:true},
   {icon:'⌨', label:'Shortcuts help', fn:openHelp}
@@ -1081,17 +1331,39 @@ document.addEventListener('click', e=>{
 });
 document.addEventListener('scroll', ()=>closePopMenu(), true);
 
-/* ---------- Import / Export ---------- */
+/* ---------- Import / Export (ONE workspace per JSON file) ----------
+   File shape: { version:4, workspace:{ id, name, tags[], active, boards[] } } — the
+   project name and format version travel inside the file. Import REPLACES the
+   current project after confirmation; every other workspace is untouched. */
 function exportJSON(){
-  const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  const w=ws();
+  const blob=new Blob([JSON.stringify({version:4, workspace:w},null,2)],{type:'application/json'});
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob); a.download='argo-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  const slug=(w.name||'project').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'project';
+  a.href=URL.createObjectURL(blob); a.download='argo-'+slug+'-'+new Date().toISOString().slice(0,10)+'.json';
   a.click();
 }
-function importJSON(inp){
+async function importJSON(inp){
   const f=inp.files[0]; if(!f) return;
   const r=new FileReader();
-  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.boards) throw 0; S=d; S.active=S.boards[0].id; save(); render(); toast('Imported ✓'); }catch(e){ toast('Invalid file'); } };
+  r.onload=async ()=>{
+    let d=null;
+    try{ d=JSON.parse(r.result); }catch(e){}
+    if(!d || d.version!==4 || !wsOK(d.workspace)){ toast('Invalid file'); return; }
+    const w=d.workspace;
+    w.boards.forEach(normalizeBoard);
+    if(!w.boards.some(b=>b.id===w.active)) w.active=w.boards[0].id;
+    let i=S.workspaces.findIndex(x=>x.id===S.activeWorkspace); if(i<0) i=0;
+    const ok=await askConfirm('Import Project',
+      `Replace <b style="color:var(--text)">${esc(S.workspaces[i].name)}</b> with <b style="color:var(--text)">${esc(w.name)}</b> from “${esc(f.name||'file')}”? You can undo this with Ctrl+Z.`,
+      'Import');
+    if(!ok) return;
+    if(!w.id || S.workspaces.some((x,j)=>j!==i && x.id===w.id)) w.id=uid(); // never collide with another project
+    S.workspaces[i]=w;
+    S.activeWorkspace=w.id;
+    resetViewFilters();
+    save(); render(); toast('Project imported ✓');
+  };
   r.readAsText(f); inp.value='';
 }
 function toast(msg){
