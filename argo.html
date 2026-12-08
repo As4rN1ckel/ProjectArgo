@@ -32,7 +32,7 @@
   }
   .logo-name{font-size:19px; font-weight:700; letter-spacing:3px; color:var(--gold-soft)}
   .logo-sub{font-size:10px; color:var(--muted); letter-spacing:1px; margin-top:-2px}
-  .boards{display:flex; gap:6px; margin-left:12px; overflow-x:auto}
+  .boards{display:flex; gap:6px; overflow-x:auto}
   .board-tab{
     background:var(--bg3); border:1px solid var(--line); color:var(--muted);
     padding:6px 14px; border-radius:8px; cursor:pointer; font-size:13px; white-space:nowrap;
@@ -56,12 +56,16 @@
   /* ---------- Workspace switcher (project dropdown) ---------- */
   .ws-btn{
     display:flex; align-items:center; gap:7px; max-width:210px;
-    background:var(--bg3); border:1px solid var(--line); color:var(--text);
-    padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; font-family:inherit;
+    background:transparent; border:1px solid transparent; color:var(--muted);
+    padding:7px 10px; border-radius:8px; cursor:pointer; font-size:13px; font-family:inherit;
   }
-  .ws-btn:hover{color:var(--gold-soft); border-color:var(--gold)}
+  .ws-btn:hover{color:var(--gold-soft); border-color:var(--line); background:var(--bg3)}
+  .ws-folder{font-size:13px; opacity:.7; flex-shrink:0}
   .ws-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .ws-caret{color:var(--muted); font-size:10px; flex-shrink:0}
+  /* subtle vertical rule between header groups */
+  .hdr-divider{width:1px; height:24px; background:var(--line); opacity:.7; flex-shrink:0}
+  .board-add-btn{padding:6px 11px; font-size:15px; line-height:1}
   /* ---------- Pop-up menus (⋯) ---------- */
   .menu{
     position:fixed; z-index:60; min-width:200px; padding:5px;
@@ -226,7 +230,7 @@
   .toast{position:fixed;bottom:20px;right:20px;background:var(--bg3);border:1px solid var(--gold);color:var(--gold-soft);padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;z-index:99}
   .toast.show{opacity:1}
   /* ---------- Search & filter ---------- */
-  .search-wrap{margin-left:12px}
+  .search-wrap{margin-left:0}
   #searchBox{
     width:200px; background:var(--bg3); border:1px solid var(--line); color:var(--text);
     border-radius:8px; padding:7px 11px; font-size:13px; font-family:inherit; outline:none;
@@ -266,7 +270,7 @@
   .md a{color:var(--gold); text-decoration:none; cursor:pointer}
   .md a:hover{color:var(--gold-soft); text-decoration:underline}
   .card-desc{margin-top:6px; font-size:12px; line-height:1.5; word-break:break-word;
-    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden}
+    display:-webkit-box; -webkit-line-clamp:3; line-clamp:3; -webkit-box-orient:vertical; overflow:hidden}
   .md-label{display:flex; align-items:center; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin:14px 0 5px}
   .md-toggle{margin-left:auto; background:none; border:none; color:var(--muted); cursor:pointer;
     font-size:11px; font-family:inherit; letter-spacing:0; text-transform:none; padding:0}
@@ -289,16 +293,19 @@
   </div>
   <button class="ws-btn menu-anchor" id="wsBtn" title="Switch project" aria-haspopup="true" aria-expanded="false"
     onclick="event.stopPropagation();toggleWsMenu(this)"></button>
+  <div class="hdr-divider"></div>
   <div class="boards" id="boards"></div>
-  <div class="search-wrap">
-    <input type="text" id="searchBox" placeholder="Search… ( / )" autocomplete="off" spellcheck="false"
-      oninput="setSearch(this.value)"
-      onkeydown="if(event.key==='Escape'){this.value='';setSearch('');}">
-  </div>
+  <button class="icon-btn board-add-btn" title="New board" aria-label="New board" onclick="addBoard()">＋</button>
   <div class="spacer"></div>
   <div class="view-toggle">
     <button id="btnBoard" class="active" onclick="setView('board')">▦ Board</button>
     <button id="btnRoad" onclick="setView('road')">➤ Roadmap</button>
+  </div>
+  <div class="hdr-divider"></div>
+  <div class="search-wrap">
+    <input type="text" id="searchBox" placeholder="Search… ( / )" autocomplete="off" spellcheck="false"
+      oninput="setSearch(this.value)"
+      onkeydown="if(event.key==='Escape'){this.value='';setSearch('');}">
   </div>
   <button class="icon-btn menu-anchor" id="hdrMenuBtn" title="Menu" aria-label="More options" aria-haspopup="true" aria-expanded="false"
     onclick="event.stopPropagation();toggleHdrMenu(this)">⋯</button>
@@ -656,7 +663,7 @@ function flipCards(before){
 
 function renderWsBtn(){
   const b=document.getElementById('wsBtn');
-  if(b) b.innerHTML=`<span class="ws-name">${esc(ws().name)}</span><span class="ws-caret">▾</span>`;
+  if(b) b.innerHTML=`<span class="ws-folder">📁</span><span class="ws-name">${esc(ws().name)}</span><span class="ws-caret">▾</span>`;
 }
 
 function renderBoards(){
@@ -1307,12 +1314,12 @@ function closePopMenu(){
 }
 function togglePopMenu(anchor, items){ if(popAnchor===anchor) closePopMenu(); else openPopMenu(anchor, items); }
 
+/* Secondary actions only — New board lives on the ＋ button beside the tabs,
+   New Project lives in the project switcher. No duplicate entries here. */
 function toggleHdrMenu(a){ togglePopMenu(a,[
-  {icon:'＋', label:'New Project…',  fn:openNewProjectDialog},
   {icon:'⇧', label:'Import…',        fn:()=>document.getElementById('impFile').click()},
   {icon:'⇩', label:'Export…',        fn:exportJSON},
   {sep:true},
-  {icon:'＋', label:'New board',     fn:addBoard},
   {icon:'🏷', label:'Tag manager',   fn:openTagManager},
   {sep:true},
   {icon:'⌨', label:'Shortcuts help', fn:openHelp}
