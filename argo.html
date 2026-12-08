@@ -87,11 +87,12 @@
   .menu-anchor[aria-expanded="true"]{color:var(--gold-soft); border-color:var(--gold)}
   /* ---------- Main ---------- */
   main{flex:1; overflow:auto; padding:20px}
-  /* Board view */
-  .board{display:flex; gap:16px; align-items:flex-start; min-height:100%}
+  /* Board view — two fixed rows: the Kanban on top, the milestone strip below */
+  .board-page{display:flex; flex-direction:column; gap:16px; min-height:100%}
+  .board{display:flex; gap:16px; align-items:flex-start}
   .list{
     background:var(--bg2); border:1px solid var(--line); border-radius:var(--radius);
-    width:290px; min-width:290px; display:flex; flex-direction:column; max-height:calc(100vh - 130px);
+    width:290px; min-width:290px; display:flex; flex-direction:column; max-height:calc(100vh - 215px);
   }
   .list.drag-over{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), 0 0 16px rgba(240,180,41,.12)}
   .list.list-dragging{opacity:.45}
@@ -143,6 +144,51 @@
     border-radius:var(--radius); padding:14px 22px; cursor:pointer; font-size:13.5px; height:48px; white-space:nowrap;
   }
   .add-list:hover{color:var(--gold-soft); border-color:var(--gold)}
+  /* ---------- Milestone lane (the board's second, fixed row) ---------- */
+  .ms-row{
+    display:flex; gap:14px; align-items:stretch; flex-shrink:0;
+    background:var(--bg2); border:1px solid var(--line); border-radius:var(--radius); padding:10px 14px;
+  }
+  .ms-row-label{font-size:10px; letter-spacing:2px; color:var(--muted); padding-top:14px; flex-shrink:0; user-select:none}
+  .ms-track{display:flex; gap:10px; overflow-x:auto; flex:1; align-items:stretch; padding-bottom:2px}
+  .ms-chip{
+    background:var(--bg3); border:1px solid var(--line); border-radius:10px;
+    width:212px; min-width:212px; padding:8px 11px; position:relative; cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .ms-chip:hover{border-color:#3a3f4b}
+  .ms-chip.on{border-color:var(--gold); background:rgba(240,180,41,.07); box-shadow:0 0 0 1px var(--gold)}
+  .ms-chip-head{display:flex; align-items:center; gap:4px}
+  .ms-chip-title{font-size:13px; font-weight:700; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:1px 3px; border-radius:5px}
+  .ms-chip-title:hover{background:var(--bg2)}
+  .ms-menu-btn{background:none; border:none; color:var(--muted); cursor:pointer; font-size:13px; line-height:1; opacity:0; padding:1px 5px; border-radius:6px; flex-shrink:0}
+  .ms-chip:hover .ms-menu-btn, .ms-menu-btn:focus-visible{opacity:.7}
+  .ms-menu-btn:hover{opacity:1; color:var(--gold-soft); background:var(--bg2)}
+  .ms-chip-desc{font-size:11px; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .ms-chip-prog{display:flex; align-items:center; gap:8px; margin-top:7px; font-size:11px}
+  .ms-frac{color:var(--gold-soft); white-space:nowrap}
+  .ms-none{color:var(--muted)}
+  .ms-hint{font-size:12px; color:var(--muted); opacity:.8; align-self:center; padding:0 6px}
+  .ms-add{
+    align-self:stretch; flex-shrink:0; background:none; border:1px dashed var(--line); color:var(--muted);
+    border-radius:10px; padding:8px 16px; cursor:pointer; font-size:13px; white-space:nowrap;
+  }
+  .ms-add:hover{color:var(--gold-soft); border-color:var(--gold)}
+  .ms-title-input{
+    width:100%; font:inherit; font-size:13px; font-weight:700; color:var(--text);
+    background:var(--bg2); border:1px solid var(--gold); border-radius:5px; padding:1px 4px; outline:none;
+  }
+  /* card face: the linked-milestone chip — subtle, distinct from tags */
+  .card-ms{display:flex; align-items:center; gap:5px; margin-top:7px; font-size:10.5px; color:var(--gold-soft); opacity:.9}
+  .card-ms .dia{color:var(--gold); font-size:9px; flex-shrink:0}
+  .card-ms .nm{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  /* filter bar: the active milestone filter */
+  .ms-fchip{
+    display:inline-flex; align-items:center; gap:5px; padding:2px 10px; border-radius:20px;
+    font-size:11px; border:1px solid var(--gold); background:rgba(240,180,41,.1);
+    color:var(--gold-soft); cursor:pointer; white-space:nowrap;
+  }
+  .ms-fchip:hover{background:rgba(240,180,41,.18)}
   /* Roadmap view */
   .roadmap{display:flex; gap:18px; overflow-x:auto; padding-bottom:20px; align-items:stretch}
   .stage{
@@ -156,6 +202,8 @@
   .stage:last-child::after{display:none}
   .stage-num{font-size:11px; letter-spacing:2px; color:var(--gold); text-transform:uppercase}
   .stage-name{font-size:16px; font-weight:700}
+  .stage-desc{font-size:11.5px; color:var(--muted); line-height:1.45; overflow:hidden;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
   .stage-ring{display:flex; align-items:center; gap:12px; margin:4px 0}
   .stage-pct{font-size:20px; font-weight:700; color:var(--gold-soft)}
   .stage-sub{font-size:11px; color:var(--muted); line-height:1.5}
@@ -163,6 +211,10 @@
   .stage-card{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;display:flex;align-items:center;gap:8px}
   .stage-card .lbl{width:8px;height:8px;border-radius:50%;flex-shrink:0}
   .stage-card .done{color:var(--muted);text-decoration:line-through}
+  .roadmap-empty{
+    color:var(--muted); font-size:13px; line-height:1.6; text-align:center;
+    border:1px dashed var(--line); border-radius:var(--radius); padding:30px 24px; max-width:560px;
+  }
   /* ---------- Modal ---------- */
   .overlay{
     position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(3px);
@@ -327,8 +379,8 @@
 // tag colors for the tag library (first 8 = original palette)
 const PALETTE = ['#f0b429','#e05c5c','#5c9ce0','#5cb85c','#a06ee0','#e07fb0','#4ecdc4','#e0964e',
                  '#d9cf4e','#9ad94e','#4ec9d9','#6e6ee0','#d94ed9','#8b8f9a'];
-const LS_KEY = 'argo_data_v4';    // the one storage key (prototype: plain JSON, as-is)
-const LS_KEY_V3 = 'argo_data_v3'; // legacy key — never loaded, only checked for the fresh-start toast
+const LS_KEY = 'argo_data_v5';    // the one storage key (prototype: plain JSON, as-is)
+const LS_KEY_V4 = 'argo_data_v4'; // legacy key — never loaded, only checked for the fresh-start toast
 
 /* Default game-dev tag library — per project, user-editable via the Tags manager */
 function defaultTags(){
@@ -344,10 +396,13 @@ function defaultTags(){
   ];
 }
 
-/* ---------- v4 data model: workspaces (projects) → boards → lists → cards ----------
-   S = { version:4, workspaces:[{ id, name, tags:[{id,name,symbol,color}], active:<boardId>, boards:[…] }],
+/* ---------- v5 data model: workspaces (projects) → boards → lists → cards ----------
+   S = { version:5, workspaces:[{ id, name, tags:[{id,name,symbol,color}], active:<boardId>, boards:[…] }],
          activeWorkspace:<wsId> }
-   Every workspace is fully self-contained (own boards AND own tag library). v3 data is
+   Every board carries milestones:[{id,title,desc}] — lightweight containers shown as a
+   second, fixed row under the Kanban. Cards carry milestoneId:null|id (max one milestone
+   per card); milestone progress is ALWAYS derived from linked cards, never stored.
+   Every workspace is fully self-contained (own boards AND own tag library). v4 data is
    never migrated: a format bump means a clean start, announced by a toast (see load()). */
 
 function wsOK(w){ // shape check — shared by load() and Import validation
@@ -356,18 +411,19 @@ function wsOK(w){ // shape check — shared by load() and Import validation
     && w.boards.every(b=>b && Array.isArray(b.lists) && b.lists.every(L=>L && Array.isArray(L.cards)));
 }
 function stateOK(d){
-  return !!d && d.version===4 && Array.isArray(d.workspaces) && d.workspaces.length>0
+  return !!d && d.version===5 && Array.isArray(d.workspaces) && d.workspaces.length>0
     && d.workspaces.every(wsOK);
 }
 function normalizeBoard(b){ // fill optional fields so render/dnd never trip on missing arrays
+  b.milestones=b.milestones||[];
   (b.lists||[]).forEach(L=>{
     L.tagIds=L.tagIds||[];
-    (L.cards||[]).forEach(c=>{ c.tagIds=c.tagIds||[]; c.checklist=c.checklist||[]; });
+    (L.cards||[]).forEach(c=>{ c.tagIds=c.tagIds||[]; c.checklist=c.checklist||[]; if(c.milestoneId===undefined) c.milestoneId=null; });
   });
   return b;
 }
 function normalizeState(d){ // repair pointers + fill defaults; run once after load/import
-  d.version=4;
+  d.version=5;
   if(!d.workspaces.some(w=>w.id===d.activeWorkspace)) d.activeWorkspace=d.workspaces[0].id;
   for(const w of d.workspaces){
     if(!w.boards.some(b=>b.id===w.active)) w.active=w.boards[0].id;
@@ -376,11 +432,11 @@ function normalizeState(d){ // repair pointers + fill defaults; run once after l
   return d;
 }
 
-function load(){ // v4 state or null (absent / corrupt / legacy). Legacy v3 is never migrated.
+function load(){ // v5 state or null (absent / corrupt / legacy). Legacy data is never migrated.
   let d=null;
   try{ d=JSON.parse(localStorage.getItem(LS_KEY)); }catch(e){}
   if(stateOK(d)) return normalizeState(d);
-  if(localStorage.getItem(LS_KEY_V3)) toast('Data format updated — starting fresh');
+  if(localStorage.getItem(LS_KEY_V4)) toast('Data format updated — starting fresh');
   return null;
 }
 
@@ -389,6 +445,7 @@ let view = 'board';
 /* Search/filter state is transient view state — deliberately NOT persisted. */
 let searchQ = '';        // live text query
 let filterTagIds = [];   // active tag filters (OR within tags, AND with text)
+let filterMsId = null;   // active milestone filter (one at a time; click a milestone chip)
 
 /* ---------- Undo / Redo ---------- */
 const UNDO_CAP = 25;
@@ -438,7 +495,7 @@ function newWorkspace(name){
 /* The classic starter board that ships with the app (fresh start / first run) */
 function seedBoard(tags){
   const T = name => (tags.find(t=>t.name===name)||{}).id || ''; // a few demo tags so search/filter has something to chew on
-  return {id:uid(), name:'My Game', lists:[
+  return {id:uid(), name:'My Game', milestones:[], lists:[
     {id:uid(), name:'Preproduction', tagIds:[], cards:[
       {id:uid(), title:'Define core game loop', desc:'One sentence: what does the player DO every 30 seconds?', tagIds:[T('Idea')], checklist:[{t:'Genre chosen',d:true},{t:'Core loop documented',d:false}]},
       {id:uid(), title:'Pick engine & tools', desc:'Godot vs Unity vs GameMaker. Consider scope honesty.', tagIds:[], checklist:[]}
@@ -461,7 +518,7 @@ function seedBoard(tags){
    demonstrates tags, partial checklists and markdown-lite descriptions at a glance. */
 function exampleBoard(tags){
   const T = name => (tags.find(t=>t.name===name)||{}).id || '';
-  return {id:uid(), name:'Example Board', lists:[
+  return {id:uid(), name:'Example Board', milestones:[], lists:[
     {id:uid(), name:'Planned', tagIds:[], cards:[
       {id:uid(), title:'Welcome to ARGO — delete me',
        desc:'**Welcome aboard, captain!** This whole project is a ready-made demo — poke around, then start your own via ＋ New Project (nothing gets overwritten).\n\n- Toggle Board ⇄ Roadmap with `V`\n- Descriptions support **bold**, *italic*, `code` and "- " bullets',
@@ -526,28 +583,44 @@ function makeExampleWorkspace(name){
 }
 function makeEmptyWorkspace(name){
   const w=newWorkspace(name);
-  const b={id:uid(), name:'My Board', lists:[{id:uid(), name:'Stage 1', tagIds:[], cards:[]}]};
+  const b={id:uid(), name:'My Board', milestones:[], lists:[{id:uid(), name:'Stage 1', tagIds:[], cards:[]}]};
   w.boards=[b]; w.active=b.id; return w;
 }
 
-/* Fresh start: one default workspace with the classic starter board */
+/* Fresh start: one default workspace with the classic starter board.
+   normalizeState guarantees the v5 card/board shape (milestones[], milestoneId). */
 function seed(){
   const w=newWorkspace('My Project');
   const b=seedBoard(w.tags);
   w.boards=[b]; w.active=b.id;
-  return {version:4, workspaces:[w], activeWorkspace:w.id};
+  return normalizeState({version:5, workspaces:[w], activeWorkspace:w.id});
 }
 
 /* Everything below resolves through the ACTIVE workspace */
 function ws(){ return S.workspaces.find(w=>w.id===S.activeWorkspace) || S.workspaces[0]; }
 function board(){ const w=ws(); return w.boards.find(b=>b.id===w.active) || w.boards[0]; }
 
+/* ---------- Milestones (per board) ----------
+   Lightweight containers shown as a second, fixed row under the Kanban. A card links to
+   AT MOST one milestone (milestoneId). Progress is ALWAYS derived from the linked cards —
+   never stored, never manual. A card counts as done when it has a checklist and every
+   item is checked (same notion the roadmap uses for card rows). */
+function milestoneById(id){ return (board().milestones||[]).find(m=>m.id===id) || null; }
+function cardDone(c){ return !!(c.checklist||[]).length && c.checklist.every(x=>x.d); }
+function milestoneStats(m){
+  let linked=0, done=0;
+  for(const L of board().lists) for(const c of L.cards)
+    if(c.milestoneId===m.id){ linked++; if(cardDone(c)) done++; }
+  return { linked, done, pct: linked? Math.round(done/linked*100) : 0 };
+}
+
 /* ---------- Search / filter ---------- */
 function qNorm(){ return searchQ.trim().toLowerCase(); }
-function filterActive(){ return !!qNorm() || filterTagIds.length>0; }
+function filterActive(){ return !!qNorm() || filterTagIds.length>0 || !!filterMsId; }
 function setSearch(v){ searchQ=v; render(); }
 /* OR within the tag selection; AND between tag selection and text query */
 function cardMatches(c){
+  if(filterMsId && c.milestoneId!==filterMsId) return false;
   if(filterTagIds.length && !(c.tagIds||[]).some(id=>filterTagIds.includes(id))) return false;
   const q=qNorm(); if(!q) return true;
   if((c.title||'').toLowerCase().includes(q)) return true;
@@ -604,7 +677,9 @@ function renderFilterBar(){
   if(!filterActive()){ bar.className='filter-bar'; bar.innerHTML=''; return; }
   let shown=0, total=0;
   for(const L of board().lists){ total+=L.cards.length; shown+=L.cards.filter(cardMatches).length; }
-  const chips = filterBarTags().map(t=>
+  const ms = filterMsId? milestoneById(filterMsId) : null;
+  const chips = (ms? `<span class="ms-fchip" onclick="toggleMsFilter('${ms.id}')" title="Clear milestone filter"><span style="color:var(--gold)">◆</span>${esc(ms.title)} ✕</span>` : '')
+    + filterBarTags().map(t=>
     tagChip(t, filterTagIds.includes(t.id), `toggleTagFilter('${t.id}')`)).join('');
   bar.className='filter-bar show';
   bar.innerHTML = `<span class="fb-label">FILTER</span>${chips}
@@ -616,8 +691,13 @@ function toggleTagFilter(id){
   render();
   if(tmOpen) renderTagManager(); // keep the 🔍 state in sync when toggled from the manager
 }
+/* Clicking a milestone chip filters the board to its linked cards (click again to clear) */
+function toggleMsFilter(id){
+  filterMsId = filterMsId===id ? null : id;
+  render();
+}
 function clearFilters(){
-  searchQ=''; filterTagIds=[];
+  searchQ=''; filterTagIds=[]; filterMsId=null;
   const sb=document.getElementById('searchBox'); if(sb) sb.value='';
   render();
   if(tmOpen) renderTagManager();
@@ -689,8 +769,8 @@ async function delBoard(id){
    Workspaces sit ABOVE boards: each project owns its boards AND its tag library.
    Switching is navigation — it re-renders and persists, but never touches the
    undo stack (no new entry, redo history intact). */
-function resetViewFilters(){ // tag ids from another project mean nothing here
-  searchQ=''; filterTagIds=[];
+function resetViewFilters(){ // tag/milestone ids from another project mean nothing here
+  searchQ=''; filterTagIds=[]; filterMsId=null;
   const sb=document.getElementById('searchBox'); if(sb) sb.value='';
 }
 function toggleWsMenu(a){
@@ -774,12 +854,14 @@ function cardHTML(c, listId){
   const done = c.checklist.filter(x=>x.d).length, tot = c.checklist.length;
   const pct = tot? Math.round(done/tot*100) : 0;
   const tags = (c.tagIds||[]).map(tagById).filter(Boolean);
+  const ms = c.milestoneId? milestoneById(c.milestoneId) : null; // subtle ◆ chip, distinct from tags
   const hit = matchExcerpt(c);
   return `<div class="card" draggable="true" data-card="${c.id}" data-list="${listId}" onclick="openCard('${listId}','${c.id}')">
     <button class="card-menu-btn menu-anchor" onclick="event.stopPropagation();toggleCardMenu(this,'${listId}','${c.id}')" title="Card options" aria-haspopup="true" aria-expanded="false">⋯</button>
     <div class="card-title">${hl(c.title)}</div>
     ${c.desc && c.desc.trim()? `<div class="card-desc md">${md(c.desc)}</div>`:''}
     ${hit}
+    ${ms? `<div class="card-ms" title="Milestone: ${esc(ms.title)}"><span class="dia">◆</span><span class="nm">${hl(ms.title)}</span></div>`:''}
     ${tags.length? `<div class="card-tags">${tags.slice(0,3).map(t=>tagChip(t,true)).join('')}${tags.length>3?`<span class="tag-more">+${tags.length-3}</span>`:''}</div>`:''}
     ${tot? `<div class="card-meta"><span class="card-check ${done===tot?'done':''}">☑ ${done}/${tot}</span><div class="mini-bar"><div style="width:${pct}%"></div></div></div>`:''}
   </div>`;
@@ -788,7 +870,7 @@ function cardHTML(c, listId){
 function boardView(){
   const b = board();
   const filtering = filterActive();
-  return `<div class="board">` + b.lists.map(L=>{
+  return `<div class="board-page"><div class="board">` + b.lists.map(L=>{
     const vis = filtering? L.cards.filter(cardMatches) : L.cards;
     const done = L.cards.reduce((a,c)=>a+c.checklist.filter(x=>x.d).length,0);
     const tot = L.cards.reduce((a,c)=>a+c.checklist.length,0);
@@ -805,29 +887,62 @@ function boardView(){
       <div class="cards" data-drop="${L.id}">${vis.length? vis.map(c=>cardHTML(c,L.id)).join('') : (filtering? '<div class="no-hit">No matching cards</div>':'')}</div>
       <button class="add-card" onclick="newCard('${L.id}')">＋ Add card</button>
     </div>`;
-  }).join('') + `<button class="add-list" onclick="addList()">＋ Add stage</button></div>`;
+  }).join('') + `<button class="add-list" onclick="addList()">＋ Add stage</button></div>` + milestoneRowHTML(b) + `</div>`;
 }
 
+/* ---------- Milestone lane (the board's second, fixed row) ---------- */
+function milestoneRowHTML(b){
+  const ms = b.milestones||[];
+  return `<div class="ms-row">
+    <div class="ms-row-label">MILESTONES</div>
+    <div class="ms-track">
+      ${ms.map(m=>msChipHTML(m)).join('')}
+      <button class="ms-add" onclick="addMilestone()">＋ Milestone</button>
+      ${ms.length? '' : '<span class="ms-hint">Lightweight checkpoints — link cards to them and the Roadmap view charts the voyage.</span>'}
+    </div>
+  </div>`;
+}
+function msChipHTML(m){
+  const st = milestoneStats(m);
+  const on = filterMsId===m.id;
+  return `<div class="ms-chip${on?' on':''}" data-ms="${m.id}" onclick="toggleMsFilter('${m.id}')" title="${on?'Click to clear the milestone filter':'Click to filter the board to linked cards'}">
+    <div class="ms-chip-head">
+      <span class="ms-chip-title" title="Click to rename" onclick="event.stopPropagation();editMsTitle('${m.id}',this)">${esc(m.title)}</span>
+      <button class="ms-menu-btn menu-anchor" onclick="event.stopPropagation();toggleMsMenu(this,'${m.id}')" title="Milestone options" aria-haspopup="true" aria-expanded="false">⋯</button>
+    </div>
+    ${m.desc? `<div class="ms-chip-desc" title="${esc(m.desc)}">${esc(m.desc)}</div>`:''}
+    <div class="ms-chip-prog">
+      ${st.linked? `<span class="ms-frac">${st.done}/${st.linked} · ${st.pct}%</span><div class="mini-bar"><div style="width:${st.pct}%"></div></div>`
+                 : '<span class="ms-none">— no cards linked</span>'}
+    </div>
+  </div>`;
+}
+
+/* Roadmap = the milestone journey: board is how work flows, roadmap is what we ship.
+   Same ring/➤-connector style as before — one stop per milestone, in board order. */
 function roadmapView(){
   const b = board();
   const filtering = filterActive();
-  return `<div class="roadmap">` + b.lists.map((L,i)=>{
-    const vis = filtering? L.cards.filter(cardMatches) : L.cards;
-    const done = L.cards.reduce((a,c)=>a+c.checklist.filter(x=>x.d).length,0);
-    const tot = L.cards.reduce((a,c)=>a+c.checklist.length,0);
-    const pct = tot? Math.round(done/tot*100):0;
+  const ms = b.milestones||[];
+  if(!ms.length) return `<div class="roadmap-empty">No milestones yet.<br>Add them on the board (the MILESTONES strip under the lists) — each one becomes a stop on the journey.</div>`;
+  return `<div class="roadmap">` + ms.map((m,i)=>{
+    const st = milestoneStats(m);
+    const linked=[];
+    for(const L of b.lists) for(const c of L.cards) if(c.milestoneId===m.id) linked.push(c);
+    const vis = filtering? linked.filter(cardMatches) : linked;
     return `<div class="stage">
-      <div class="stage-num">Stage ${i+1}</div>
-      <div class="stage-name">${esc(L.name)}</div>
+      <div class="stage-num">Milestone ${i+1}</div>
+      <div class="stage-name">${esc(m.title)}</div>
+      ${m.desc? `<div class="stage-desc">${esc(m.desc)}</div>`:''}
       <div class="stage-ring">
-        ${ring(pct)}
-        <div><div class="stage-pct">${pct}%</div><div class="stage-sub">${done}/${tot} checks done<br>${filtering? vis.length+' of '+L.cards.length+' cards' : L.cards.length+' cards'}</div></div>
+        ${ring(st.pct)}
+        <div><div class="stage-pct">${st.linked? st.pct+'%' : '—'}</div><div class="stage-sub">${st.done}/${st.linked} cards done<br>${filtering? vis.length+' of '+linked.length+' cards' : linked.length+' cards'}</div></div>
       </div>
       <div class="stage-cards">${vis.map(c=>{
-        const cd = c.checklist.every(x=>x.d) && c.checklist.length;
+        const cd = cardDone(c);
         const ft=tagById((c.tagIds||[])[0]);
         return `<div class="stage-card">${ft?`<div class="lbl" style="background:${ft.color}"></div>`:'<div class="lbl" style="background:transparent"></div>'}<span class="${cd?'done':''}">${esc(c.title)}</span></div>`;
-      }).join('')||`<div style="color:var(--muted);font-size:12px">${filtering?'No matching cards':'No cards yet'}</div>`}</div>
+      }).join('')||`<div style="color:var(--muted);font-size:12px">${filtering?'No matching cards':'No cards linked yet'}</div>`}</div>
     </div>`;
   }).join('') + `</div>`;
 }
@@ -991,7 +1106,7 @@ function askConfirm(title, msg, okLabel){
 async function addBoard(){
   const n=await askText('New Board','e.g. My Game');
   if(!n) return;
-  const b={id:uid(), name:n, lists:[{id:uid(),name:'Stage 1',tagIds:[],cards:[]}]};
+  const b={id:uid(), name:n, milestones:[], lists:[{id:uid(),name:'Stage 1',tagIds:[],cards:[]}]};
   ws().boards.push(b); ws().active=b.id; save(); render();
 }
 async function addList(){
@@ -1015,9 +1130,64 @@ function editListTitle(id, span){
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){ inp.value=l.name; inp.blur(); } });
 }
 function newCard(listId){
-  const c={id:uid(), title:'New card', desc:'', tagIds:[], checklist:[]};
+  const c={id:uid(), title:'New card', desc:'', tagIds:[], milestoneId:null, checklist:[]};
   board().lists.find(l=>l.id===listId).cards.push(c);
   save(); render(); openCard(listId, c.id);
+}
+
+/* ---------- Milestones: CRUD on the board's milestone lane ----------
+   Lightweight containers: title + optional short desc. Progress is never stored —
+   milestoneStats() derives it from linked cards every render. Delete unlinks cards
+   (they survive); every mutation goes through save(), so all of it is undoable. */
+async function addMilestone(){
+  const n=await askText('New Milestone','e.g. Vertical Slice'); if(!n) return;
+  board().milestones.push({id:uid(), title:n, desc:''});
+  save(); render(); toast('Milestone added ✓');
+}
+function renameMilestone(id,v){ const m=milestoneById(id); if(m){ m.title=v; save(); } }
+function editMsTitle(id, span){ // same inline-rename pattern as list titles
+  const m=milestoneById(id); if(!m) return;
+  const inp=document.createElement('input');
+  inp.className='ms-title-input'; inp.value=m.title;
+  inp.onclick=e=>e.stopPropagation();   // a click inside the chip must not toggle its filter mid-rename
+  span.replaceWith(inp); inp.focus(); inp.select();
+  const commit=()=>{ const v=inp.value.trim()||m.title; renameMilestone(id,v); render(); };
+  inp.addEventListener('blur',commit);
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){ inp.value=m.title; inp.blur(); } });
+}
+function openMsEditor(id){
+  const m=milestoneById(id); if(!m) return;
+  document.getElementById('modal').innerHTML=`
+    <h2>Edit Milestone</h2>
+    <label>Title</label>
+    <input type="text" id="msEdTitle" value="${esc(m.title)}">
+    <label>Description</label>
+    <input type="text" id="msEdDesc" value="${esc(m.desc||'')}" placeholder="Optional — one short line">
+    <div class="modal-actions">
+      <div class="spacer"></div>
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn gold" onclick="saveMsEditor('${m.id}')">Save</button>
+    </div>`;
+  document.getElementById('overlay').classList.add('open');
+  document.getElementById('msEdTitle').focus();
+}
+function saveMsEditor(id){
+  const m=milestoneById(id); if(!m) return;
+  m.title=document.getElementById('msEdTitle').value.trim()||m.title;
+  m.desc=document.getElementById('msEdDesc').value.trim();
+  save(); closeModal(); render(); toast('Milestone saved ✓');
+}
+async function delMilestone(id){
+  const m=milestoneById(id); if(!m) return;
+  const st=milestoneStats(m);
+  const ok=await askConfirm('Delete Milestone',
+    `Delete <b style="color:var(--text)">${esc(m.title)}</b>?${st.linked? ` Its ${st.linked} linked card${st.linked>1?'s':''} will stay on the board — just unlinked.`:''} You can undo this with Ctrl+Z.`);
+  if(!ok) return;
+  const b=board();
+  b.milestones=b.milestones.filter(x=>x.id!==id);
+  for(const L of b.lists) for(const c of L.cards) if(c.milestoneId===id) c.milestoneId=null; // unlink, never delete
+  if(filterMsId===id) filterMsId=null;
+  save(); render(); toast('Milestone deleted');
 }
 
 /* ---------- Card modal ---------- */
@@ -1039,6 +1209,10 @@ function openCard(listId, cardId){
     <label>Tags</label>
     <div class="tag-picker">${ws().tags.length? ws().tags.map(t=>
       tagChip(t, (c.tagIds||[]).includes(t.id), `toggleTag('${t.id}')`)).join('') : '<span class="tag-empty">No tags yet — create them via the ⋯ menu → Tag manager.</span>'}</div>
+    <label>Milestone</label>
+    <div class="tag-picker">${(board().milestones||[]).length? (board().milestones||[]).map(m=>
+      msPickChip(m, c.milestoneId===m.id)).join('') + msNoneChip(!c.milestoneId)
+      : '<span class="tag-empty">No milestones yet — add them from the MILESTONES strip under the board.</span>'}</div>
     <label>Checklist</label>
     <div id="mChecks">${c.checklist.map((it,i)=>
       `<div class="check-item ${it.d?'done':''}" draggable="true" title="Drag to reorder"
@@ -1078,6 +1252,19 @@ function curCard(){ return board().lists.find(l=>l.id===cur.listId).cards.find(c
 function toggleTag(id){
   const c=curCard();
   c.tagIds = c.tagIds.includes(id)? c.tagIds.filter(x=>x!==id) : [...c.tagIds, id];
+  save(); openCard(cur.listId, cur.cardId); render();
+}
+/* Milestone picker: same chip pattern as tags, but max ONE per card — clicking the
+   active chip (or None) unassigns; clicking another chip switches. */
+function msPickChip(m, on){
+  return `<span class="tag-chip${on?' on':''}" onclick="setCardMilestone('${m.id}')"${on?' style="background:#f0b42926; border-color:var(--gold); color:var(--text)"':''} title="Click to ${on?'unassign':'assign'}"><span style="color:${on?'var(--gold)':'var(--muted)'}">◆</span>${hl(m.title)}</span>`;
+}
+function msNoneChip(on){
+  return `<span class="tag-chip${on?' on':''}" onclick="setCardMilestone(null)"${on?' style="border-color:var(--muted); color:var(--text)"':''} title="No milestone"><span style="color:var(--muted)">◇</span>None</span>`;
+}
+function setCardMilestone(id){
+  const c=curCard();
+  c.milestoneId = (id===null || c.milestoneId===id) ? null : id;
   save(); openCard(cur.listId, cur.cardId); render();
 }
 function addCheck(){
@@ -1332,6 +1519,11 @@ function toggleListMenu(a, listId){ togglePopMenu(a,[
   {sep:true},
   {icon:'🗑', label:'Delete list', danger:true, fn:()=>delList(listId)}
 ]); }
+function toggleMsMenu(a, id){ togglePopMenu(a,[
+  {icon:'✎', label:'Edit…',   fn:()=>openMsEditor(id)},
+  {sep:true},
+  {icon:'🗑', label:'Delete', danger:true, fn:()=>delMilestone(id)}
+]); }
 
 document.addEventListener('click', e=>{
   if(popMenu && !popMenu.contains(e.target) && !(e.target.closest && e.target.closest('.menu-anchor'))) closePopMenu();
@@ -1339,12 +1531,12 @@ document.addEventListener('click', e=>{
 document.addEventListener('scroll', ()=>closePopMenu(), true);
 
 /* ---------- Import / Export (ONE workspace per JSON file) ----------
-   File shape: { version:4, workspace:{ id, name, tags[], active, boards[] } } — the
+   File shape: { version:5, workspace:{ id, name, tags[], active, boards[] } } — the
    project name and format version travel inside the file. Import REPLACES the
    current project after confirmation; every other workspace is untouched. */
 function exportJSON(){
   const w=ws();
-  const blob=new Blob([JSON.stringify({version:4, workspace:w},null,2)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:5, workspace:w},null,2)],{type:'application/json'});
   const a=document.createElement('a');
   const slug=(w.name||'project').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'project';
   a.href=URL.createObjectURL(blob); a.download='argo-'+slug+'-'+new Date().toISOString().slice(0,10)+'.json';
@@ -1356,7 +1548,7 @@ async function importJSON(inp){
   r.onload=async ()=>{
     let d=null;
     try{ d=JSON.parse(r.result); }catch(e){}
-    if(!d || d.version!==4 || !wsOK(d.workspace)){ toast('Invalid file'); return; }
+    if(!d || d.version!==5 || !wsOK(d.workspace)){ toast('Invalid file'); return; }
     const w=d.workspace;
     w.boards.forEach(normalizeBoard);
     if(!w.boards.some(b=>b.id===w.active)) w.active=w.boards[0].id;
